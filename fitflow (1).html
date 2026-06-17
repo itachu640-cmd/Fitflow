@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FitFlow — Трекер Тренировок</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --c1:#00ffe7;--c2:#b400ff;--c3:#ff006e;--c4:#ffe600;--c5:#00b3ff;
+  --bg:#02030a;--bg2:#060a16;--bg3:rgba(255,255,255,0.04);
+  --border:rgba(0,255,231,0.15);--border2:rgba(180,0,255,0.18);
+  --text:#e8eaf6;--muted:#4a5580;--dim:#1a2040;
+  --r:14px;--r2:10px;
+  --glow1:0 0 24px rgba(0,255,231,0.5),0 0 70px rgba(0,255,231,0.18);
+  --glow2:0 0 24px rgba(180,0,255,0.5),0 0 70px rgba(180,0,255,0.18);
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Exo 2',sans-serif;
+  background:var(--bg);color:var(--text);
+  min-height:100vh;overflow-x:hidden;
+}
+
+/* ===== VIVID BACKGROUND ===== */
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.scan{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.035) 2px,rgba(0,0,0,0.035) 4px);}
+
+/* ===== PAGE LOAD INTRO OVERLAY ===== */
+#introOverlay{
+  position:fixed;inset:0;z-index:9999;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#02030a;
+  animation:introFadeOut 0.7s 1.8s cubic-bezier(0.4,0,0.2,1) forwards;
+  pointer-events:none;
+}
+@keyframes introFadeOut{to{opacity:0;visibility:hidden;}}
+.intro-logo{
+  font-family:'Orbitron',monospace;font-size:2.8rem;font-weight:900;
+  letter-spacing:10px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:introLogo 1s 0.2s cubic-bezier(0.4,0,0.2,1) both;
+  filter:drop-shadow(0 0 40px rgba(0,255,231,0.7));
+}
+@keyframes introLogo{
+  from{opacity:0;transform:scale(0.8) translateY(20px);filter:drop-shadow(0 0 0 transparent)}
+  to{opacity:1;transform:scale(1) translateY(0);filter:drop-shadow(0 0 40px rgba(0,255,231,0.7))}
+}
+.intro-bar{
+  width:220px;height:3px;border-radius:2px;
+  background:rgba(255,255,255,0.06);
+  margin-top:28px;overflow:hidden;
+}
+.intro-bar-fill{
+  height:100%;border-radius:2px;
+  background:linear-gradient(90deg,var(--c1),var(--c2));
+  box-shadow:0 0 12px var(--c1);
+  animation:introBar 1.4s 0.4s cubic-bezier(0.4,0,0.2,1) forwards;
+  width:0;
+}
+@keyframes introBar{to{width:100%}}
+.intro-sub{
+  font-size:0.72rem;letter-spacing:4px;color:var(--muted);text-transform:uppercase;
+  margin-top:14px;font-weight:600;
+  animation:introSub 0.7s 0.6s both;
+}
+@keyframes introSub{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ===== ENTRANCE STAGGER (app content, triggered after intro) ===== */
+.app{
+  position:relative;z-index:1;
+  max-width:900px;margin:0 auto;
+  padding:24px 16px 80px;
+  opacity:0;
+  animation:appReveal 0.7s 2.1s cubic-bezier(0.4,0,0.2,1) forwards;
+}
+@keyframes appReveal{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* stagger children visible after appReveal */
+.stagger-1{animation:staggerUp 0.55s 2.25s both}
+.stagger-2{animation:staggerUp 0.55s 2.35s both}
+.stagger-3{animation:staggerUp 0.55s 2.45s both}
+.stagger-4{animation:staggerUp 0.55s 2.55s both}
+.stagger-5{animation:staggerUp 0.55s 2.65s both}
+.stagger-6{animation:staggerUp 0.55s 2.72s both}
+@keyframes staggerUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+
+/* ===== LANG SWITCHER ===== */
+.lang-bar{
+  position:fixed;top:14px;right:14px;z-index:100;
+  display:flex;gap:4px;
+  background:rgba(2,3,10,0.88);
+  border:1px solid var(--border);
+  border-radius:20px;padding:4px;
+  backdrop-filter:blur(20px);
+  opacity:0;animation:staggerUp 0.5s 2.8s both;
+}
+.lang-btn{
+  background:none;border:none;color:var(--muted);
+  font-family:'Exo 2',sans-serif;font-size:0.72rem;font-weight:700;
+  letter-spacing:1px;padding:5px 10px;border-radius:16px;
+  cursor:pointer;transition:all 0.28s;text-transform:uppercase;
+}
+.lang-btn:hover{color:var(--text)}
+.lang-btn.active{
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  color:#02030a;box-shadow:0 0 14px rgba(0,255,231,0.35);
+}
+
+/* ===== HEADER ===== */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 0 32px;gap:12px;flex-wrap:wrap;
+}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{font-size:2rem;filter:drop-shadow(0 0 14px var(--c1));animation:iconPulse 2.8s ease-in-out infinite;}
+@keyframes iconPulse{
+  0%,100%{filter:drop-shadow(0 0 10px var(--c1))}
+  50%{filter:drop-shadow(0 0 30px var(--c1)) drop-shadow(0 0 60px var(--c2))}
+}
+.logo-text{
+  font-family:'Orbitron',monospace;font-size:1.6rem;font-weight:900;
+  letter-spacing:6px;text-transform:uppercase;
+  background:linear-gradient(90deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  filter:drop-shadow(0 0 24px rgba(0,255,231,0.55));
+}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hbadge{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:20px;padding:7px 14px;
+  font-size:0.8rem;font-weight:600;letter-spacing:1px;
+}
+.hbadge.streak{border-color:rgba(255,230,0,0.35);background:rgba(255,230,0,0.07);}
+.streak-num{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;color:var(--c4);text-shadow:0 0 14px var(--c4);}
+.date-text{color:var(--muted)}
+
+/* ===== QUICK STATS BAR ===== */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:28px;}
+.sbar-item{
+  background:rgba(255,255,255,0.03);border:1px solid var(--border);
+  border-radius:var(--r2);padding:14px;text-align:center;
+  position:relative;overflow:hidden;transition:all 0.35s ease;
+}
+.sbar-item::before{content:'';position:absolute;inset:0;opacity:0;
+  background:linear-gradient(135deg,rgba(0,255,231,0.07),rgba(180,0,255,0.07));transition:opacity 0.35s;}
+.sbar-item:hover{transform:translateY(-3px);border-color:rgba(0,255,231,0.3);box-shadow:0 8px 32px rgba(0,255,231,0.1);}
+.sbar-item:hover::before{opacity:1}
+.sbar-n{
+  font-family:'Orbitron',monospace;font-size:1.5rem;font-weight:700;
+  color:var(--c1);text-shadow:0 0 18px rgba(0,255,231,0.55);line-height:1;
+  transition:transform 0.3s;
+}
+.sbar-item:hover .sbar-n{transform:scale(1.1)}
+.sbar-l{font-size:0.68rem;color:var(--muted);margin-top:5px;letter-spacing:1px;text-transform:uppercase;font-weight:600}
+
+/* ===== TABS ===== */
+.tabs{
+  display:flex;position:relative;
+  background:rgba(255,255,255,0.025);
+  border:1px solid var(--border);border-radius:var(--r);padding:5px;gap:4px;
+  margin-bottom:28px;backdrop-filter:blur(20px);
+}
+.tab-btn{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  gap:8px;background:none;border:none;color:var(--muted);
+  font-family:'Exo 2',sans-serif;font-size:0.9rem;font-weight:600;letter-spacing:1px;
+  padding:13px 8px;border-radius:var(--r2);cursor:pointer;transition:color 0.3s ease;
+  position:relative;z-index:1;text-transform:uppercase;
+}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:#02030a;font-weight:700}
+.tab-indicator{
+  position:absolute;top:5px;left:5px;height:calc(100% - 10px);
+  border-radius:var(--r2);
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  box-shadow:var(--glow1);
+  transition:transform 0.45s cubic-bezier(0.4,0,0.2,1),width 0.45s cubic-bezier(0.4,0,0.2,1);
+  z-index:0;
+}
+.tab-icon{font-size:1.1rem}
+
+/* ===== PANEL TRANSITIONS ===== */
+.panel{display:none;}
+.panel.active{display:block;}
+.panel.entering{
+  animation:panelEnter 0.45s cubic-bezier(0.4,0,0.2,1) forwards;
+}
+.panel.leaving{
+  animation:panelLeave 0.3s cubic-bezier(0.4,0,0.2,1) forwards;
+}
+@keyframes panelEnter{
+  from{opacity:0;transform:translateY(24px) scale(0.98)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes panelLeave{
+  from{opacity:1;transform:translateY(0) scale(1)}
+  to{opacity:0;transform:translateY(-16px) scale(0.97)}
+}
+
+/* direction variants */
+.panel.slide-left{animation:slideLeft 0.42s cubic-bezier(0.4,0,0.2,1) forwards}
+.panel.slide-right{animation:slideRight 0.42s cubic-bezier(0.4,0,0.2,1) forwards}
+@keyframes slideLeft{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes slideRight{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+
+.ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;gap:12px;flex-wrap:wrap;}
+.pt{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--c1);text-shadow:0 0 22px rgba(0,255,231,0.45);}
+.ps{color:var(--muted);font-size:0.82rem;font-weight:500;margin-top:5px;letter-spacing:0.5px}
+
+.gc{
+  background:rgba(255,255,255,0.03);border:1px solid var(--border);
+  border-radius:var(--r);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+}
+
+/* ===== DAILY ===== */
+.prog-ring-wrap{position:relative;width:70px;height:70px;flex-shrink:0}
+.prog-ring{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{fill:none;stroke:rgba(255,255,255,0.05);stroke-width:4}
+.ring-fill{fill:none;stroke:url(#rg);stroke-width:4;stroke-linecap:round;
+  stroke-dasharray:125.7;stroke-dashoffset:125.7;
+  transition:stroke-dashoffset 0.75s cubic-bezier(0.4,0,0.2,1);
+  filter:drop-shadow(0 0 8px var(--c1));}
+.ring-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;color:var(--c1);}
+
+.wlist{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.wi{
+  display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--r2);
+  background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);
+  transition:all 0.3s ease;cursor:pointer;
+  position:relative;overflow:hidden;
+}
+.wi::after{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:var(--c1);transform:scaleY(0);transition:transform 0.3s ease;
+  box-shadow:0 0 12px var(--c1);}
+.wi:hover::after,.wi.done::after{transform:scaleY(1)}
+.wi:hover{border-color:rgba(0,255,231,0.25);background:rgba(0,255,231,0.05);transform:translateX(4px);}
+.wi.done{opacity:0.6;border-color:rgba(0,255,231,0.15)}
+/* workout item entrance */
+@keyframes wiSlideIn{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}
+.wi{animation:wiSlideIn 0.35s both}
+
+.wchk{width:24px;height:24px;border-radius:6px;border:2px solid var(--muted);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:all 0.3s ease;font-size:0.8rem;color:transparent;}
+.wi.done .wchk{background:var(--c1);border-color:var(--c1);color:#02030a;box-shadow:var(--glow1);}
+.winfo{flex:1;min-width:0}
+.wname{font-size:0.95rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color 0.3s;}
+.wi.done .wname{text-decoration:line-through;color:var(--muted)}
+.wtag{display:inline-block;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:8px;margin-top:3px;letter-spacing:1px;text-transform:uppercase;}
+.t-cardio{background:rgba(0,255,231,0.1);color:var(--c1)}
+.t-strength{background:rgba(180,0,255,0.1);color:var(--c2)}
+.t-flex{background:rgba(255,0,110,0.1);color:var(--c3)}
+.t-hiit{background:rgba(255,230,0,0.1);color:var(--c4)}
+.t-other{background:rgba(255,255,255,0.06);color:var(--muted)}
+.t-daily{background:rgba(180,0,255,0.16);color:var(--c2)}
+.wdel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.95rem;
+  padding:4px 6px;border-radius:6px;transition:all 0.2s;line-height:1;opacity:0;flex-shrink:0;}
+.wi:hover .wdel{opacity:1}
+.wdel:hover{color:#f87171;background:rgba(248,113,113,0.1)}
+
+.add-form{display:flex;gap:8px;padding:14px;flex-wrap:wrap;}
+.add-inp{flex:1;min-width:150px;background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.08);border-radius:var(--r2);
+  color:var(--text);font-family:'Exo 2',sans-serif;font-size:0.9rem;font-weight:500;
+  padding:11px 14px;outline:none;transition:all 0.3s;}
+.add-inp::placeholder{color:var(--muted)}
+.add-inp:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(0,255,231,0.1),0 0 24px rgba(0,255,231,0.1);}
+.add-sel{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  border-radius:var(--r2);color:var(--muted);font-family:'Exo 2',sans-serif;font-size:0.82rem;
+  font-weight:500;padding:11px 10px;outline:none;cursor:pointer;transition:border-color 0.3s;}
+.add-sel:focus{border-color:var(--c1)}
+.add-sel option{background:#0d1021}
+.add-btn{
+  background:linear-gradient(135deg,var(--c1),var(--c2));border:none;border-radius:var(--r2);
+  color:#02030a;font-family:'Exo 2',sans-serif;font-size:0.9rem;font-weight:700;letter-spacing:1px;
+  padding:11px 20px;cursor:pointer;white-space:nowrap;
+  transition:all 0.3s ease;box-shadow:0 0 22px rgba(0,255,231,0.22);
+}
+.add-btn:hover{transform:translateY(-2px);box-shadow:var(--glow1);}
+.add-btn:active{transform:translateY(0)}
+.add-btn.sm{padding:10px 14px;font-size:0.85rem}
+.empty-state{text-align:center;padding:50px 20px;color:var(--muted);}
+.empty-icon{font-size:3rem;margin-bottom:14px;opacity:0.4;display:block}
+.empty-state p{font-size:0.9rem;line-height:1.7}
+
+/* ===== MOOD & ENERGY ===== */
+.home-sec{margin-bottom:20px}
+.home-sec-lbl{font-family:'Orbitron',monospace;font-size:0.6rem;font-weight:700;
+  letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:10px}
+.emo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.emo-card{padding:16px}
+.emo-title{font-size:0.7rem;color:var(--muted);font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px}
+.mood-row{display:flex;gap:5px}
+.mood-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;
+  background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);
+  border-radius:10px;padding:10px 4px;cursor:pointer;transition:all 0.25s;font-size:1.15rem}
+.mood-btn .mlbl{font-size:0.56rem;color:var(--muted);font-weight:600}
+.mood-btn:hover{background:rgba(0,255,231,0.07);border-color:rgba(0,255,231,0.3);transform:translateY(-3px);box-shadow:0 6px 20px rgba(0,255,231,0.1)}
+.mood-btn.sel{background:rgba(0,255,231,0.12);border-color:rgba(0,255,231,0.55);box-shadow:0 0 16px rgba(0,255,231,0.15);transform:translateY(-2px)}
+.energy-row{display:flex;gap:5px;margin-bottom:5px}
+.ebar{flex:1;height:30px;border-radius:7px;border:1px solid rgba(255,255,255,0.07);
+  background:rgba(255,255,255,0.03);cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;color:var(--muted)}
+.ebar:hover{border-color:rgba(0,255,231,0.35);background:rgba(0,255,231,0.06);transform:scaleY(1.08)}
+.ebar.e1{background:rgba(255,0,110,0.2);border-color:rgba(255,0,110,0.55);color:#ff006e}
+.ebar.e2{background:rgba(255,102,0,0.18);border-color:rgba(255,102,0,0.45);color:#ff7700}
+.ebar.e3{background:rgba(255,230,0,0.16);border-color:rgba(255,230,0,0.45);color:var(--c4)}
+.ebar.e4{background:rgba(0,255,180,0.16);border-color:rgba(0,255,180,0.45);color:#00ffb3}
+.ebar.e5{background:rgba(0,255,231,0.18);border-color:rgba(0,255,231,0.55);color:var(--c1);box-shadow:0 0 12px rgba(0,255,231,0.12)}
+.elabels{display:flex;justify-content:space-between}
+.elabels span{font-size:0.58rem;color:var(--muted)}
+
+/* ===== TIMER ===== */
+.timer-card{padding:18px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.timer-left{display:flex;flex-direction:column;gap:4px}
+.timer-lbl{font-size:0.6rem;color:var(--muted);font-weight:600;letter-spacing:2px;text-transform:uppercase}
+.timer-disp{
+  font-family:'Orbitron',monospace;font-size:2.4rem;font-weight:900;
+  color:var(--c1);letter-spacing:4px;line-height:1;
+  text-shadow:0 0 20px rgba(0,255,231,0.35);min-width:152px;
+  transition:color 0.4s;
+}
+.timer-disp.running{animation:tpulse 1s ease-in-out infinite}
+@keyframes tpulse{
+  0%,100%{text-shadow:0 0 20px rgba(0,255,231,0.35)}
+  50%{text-shadow:0 0 45px rgba(0,255,231,0.9),0 0 80px rgba(0,255,231,0.3)}
+}
+.timer-right{display:flex;flex-direction:column;gap:8px;flex:1;min-width:180px}
+.tbtns{display:flex;gap:8px}
+.tbtn{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  border-radius:8px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:0.8rem;
+  font-weight:700;letter-spacing:1px;padding:9px 16px;cursor:pointer;
+  transition:all 0.25s;text-transform:uppercase;white-space:nowrap}
+.tbtn:hover{border-color:var(--c1);color:var(--c1);background:rgba(0,255,231,0.06);transform:translateY(-1px)}
+.tbtn.tprimary{background:linear-gradient(135deg,var(--c1),var(--c2));border:none;color:#02030a;box-shadow:0 0 16px rgba(0,255,231,0.22)}
+.tbtn.tprimary:hover{box-shadow:0 0 28px rgba(0,255,231,0.5);transform:translateY(-2px)}
+.tbtn.tdanger:hover{border-color:var(--c3);color:var(--c3)}
+.tpresets{display:flex;gap:6px;flex-wrap:wrap}
+.tpreset{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);
+  border-radius:20px;color:var(--muted);font-family:'Exo 2',sans-serif;font-size:0.7rem;
+  font-weight:700;padding:5px 12px;cursor:pointer;transition:all 0.22s}
+.tpreset:hover{border-color:rgba(0,255,231,0.35);color:var(--c1);transform:translateY(-1px)}
+.tpreset.tp-active{border-color:rgba(0,255,231,0.55);color:var(--c1);background:rgba(0,255,231,0.09)}
+
+/* ===== AI WORKOUTS (replaced quote) ===== */
+.ai2-card{overflow:hidden;position:relative}
+.ai2-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;border-bottom:1px solid var(--border);
+}
+.ai2-badge{display:flex;align-items:center;gap:8px;font-size:0.78rem;font-weight:700;letter-spacing:1px}
+.ai2-dot{width:8px;height:8px;border-radius:50%;background:var(--c2);
+  box-shadow:0 0 10px var(--c2);animation:ai2dot 1.6s ease-in-out infinite}
+@keyframes ai2dot{0%,100%{opacity:1;box-shadow:0 0 10px var(--c2)}50%{opacity:0.3;box-shadow:none}}
+.ai2-ask-btn{
+  background:linear-gradient(135deg,rgba(180,0,255,0.18),rgba(0,255,231,0.1));
+  border:1px solid rgba(180,0,255,0.35);border-radius:20px;color:var(--c2);
+  font-family:'Exo 2',sans-serif;font-size:0.72rem;font-weight:700;padding:7px 16px;
+  cursor:pointer;transition:all 0.28s;
+}
+.ai2-ask-btn:hover{
+  background:linear-gradient(135deg,rgba(180,0,255,0.3),rgba(0,255,231,0.15));
+  box-shadow:0 0 18px rgba(180,0,255,0.25);transform:translateY(-1px);
+}
+.ai2-ask-btn:disabled{opacity:0.5;cursor:default;transform:none}
+.ai2-body{padding:16px 18px;min-height:70px}
+.ai2-hint{color:var(--muted);font-size:0.82rem;line-height:1.6;text-align:center;padding:6px 0}
+.ai2-loading{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:0.82rem}
+.ai2-dots span{display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:var(--c2);margin:0 2px;animation:ai2anim 1.1s ease-in-out infinite}
+.ai2-dots span:nth-child(2){animation-delay:.18s}
+.ai2-dots span:nth-child(3){animation-delay:.36s}
+@keyframes ai2anim{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-7px)}}
+.ai2-recs{display:flex;flex-direction:column;gap:8px}
+.ai2-rec{
+  display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;
+  background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);
+  transition:all 0.25s;
+}
+.ai2-rec:hover{background:rgba(180,0,255,0.07);border-color:rgba(180,0,255,0.22);transform:translateX(4px)}
+@keyframes recAppear{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.ai2-rec{animation:recAppear 0.35s both}
+.ai2-rec-icon{font-size:1.2rem;flex-shrink:0}
+.ai2-rec-info{flex:1;min-width:0}
+.ai2-rec-name{font-size:0.88rem;font-weight:600}
+.ai2-rec-meta{font-size:0.68rem;color:var(--muted);margin-top:2px}
+.ai2-rec-add{
+  background:none;border:1px solid rgba(0,255,231,0.22);border-radius:6px;
+  color:var(--c1);font-family:'Exo 2',sans-serif;font-size:0.72rem;font-weight:700;
+  padding:5px 11px;cursor:pointer;transition:all 0.22s;white-space:nowrap;
+}
+.ai2-rec-add:hover{background:rgba(0,255,231,0.1);border-color:var(--c1);box-shadow:0 0 10px rgba(0,255,231,0.15)}
+
+/* ===== MAIN AI RECOMMENDATIONS (top) ===== */
+.ai-card{overflow:hidden}
+.ai-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+.ai-badge{display:flex;align-items:center;gap:8px;font-size:0.78rem;font-weight:700;letter-spacing:1px}
+.ai-dot{width:8px;height:8px;border-radius:50%;background:var(--c2);box-shadow:0 0 8px var(--c2);animation:aidot 1.5s ease-in-out infinite}
+@keyframes aidot{0%,100%{opacity:1}50%{opacity:0.3}}
+.ai-ask-btn{background:linear-gradient(135deg,rgba(180,0,255,0.15),rgba(0,255,231,0.08));border:1px solid rgba(180,0,255,0.3);border-radius:20px;color:var(--c2);font-family:'Exo 2',sans-serif;font-size:0.72rem;font-weight:700;padding:7px 16px;cursor:pointer;transition:all 0.25s}
+.ai-ask-btn:hover{background:linear-gradient(135deg,rgba(180,0,255,0.25),rgba(0,255,231,0.12));box-shadow:0 0 14px rgba(180,0,255,0.2)}
+.ai-ask-btn:disabled{opacity:0.5;cursor:default}
+.ai-body{padding:16px 18px;min-height:70px}
+.ai-hint{color:var(--muted);font-size:0.82rem;line-height:1.6;text-align:center;padding:6px 0}
+.ai-loading{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:0.82rem}
+.ai-dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--c2);margin:0 2px;animation:abdot 1.1s ease-in-out infinite}
+.ai-dots span:nth-child(2){animation-delay:.18s}
+.ai-dots span:nth-child(3){animation-delay:.36s}
+@keyframes abdot{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-6px)}}
+.ai-recs{display:flex;flex-direction:column;gap:8px}
+.ai-rec{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);transition:all 0.2s;animation:wiSlideIn 0.3s ease both}
+.ai-rec:hover{background:rgba(180,0,255,0.06);border-color:rgba(180,0,255,0.2);transform:translateX(3px)}
+.ai-rec-icon{font-size:1.2rem;flex-shrink:0}
+.ai-rec-info{flex:1;min-width:0}
+.ai-rec-name{font-size:0.88rem;font-weight:600}
+.ai-rec-meta{font-size:0.68rem;color:var(--muted);margin-top:2px}
+.ai-rec-add{background:none;border:1px solid rgba(0,255,231,0.2);border-radius:6px;color:var(--c1);font-family:'Exo 2',sans-serif;font-size:0.72rem;font-weight:700;padding:5px 11px;cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.ai-rec-add:hover{background:rgba(0,255,231,0.1);border-color:var(--c1)}
+
+/* ===== MONTHLY ===== */
+.mnav{display:flex;gap:8px;align-items:center}
+.nbtn{background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;
+  color:var(--muted);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;
+  justify-content:center;font-size:0.8rem;transition:all 0.28s;}
+.nbtn:hover{border-color:var(--c1);color:var(--c1);box-shadow:0 0 14px rgba(0,255,231,0.22);transform:scale(1.08)}
+.cal-wrap{padding:20px;margin-bottom:14px}
+.cal-wd{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:10px;gap:4px;}
+.cal-wd span{text-align:center;font-size:0.68rem;font-weight:700;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;padding:6px 0;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cd{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;
+  font-size:0.82rem;font-weight:600;cursor:pointer;border:1px solid transparent;
+  transition:all 0.22s ease;user-select:none;position:relative;}
+.cd.empty{cursor:default;pointer-events:none}
+.cd:not(.empty):hover{background:rgba(0,255,231,0.1);border-color:rgba(0,255,231,0.35);transform:scale(1.1);box-shadow:0 0 18px rgba(0,255,231,0.18);}
+.cd.today{border-color:var(--c1);color:var(--c1);box-shadow:0 0 14px rgba(0,255,231,0.35)}
+.cd.has-w::after{content:'';position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--c1);box-shadow:0 0 8px var(--c1);}
+.cd.l1{background:rgba(0,255,231,0.1);color:var(--c1)}
+.cd.l2{background:rgba(0,255,231,0.22);color:var(--c1)}
+.cd.l3{background:rgba(0,255,231,0.38);color:#02030a}
+.cd.l4{background:var(--c1);color:#02030a;box-shadow:0 0 16px rgba(0,255,231,0.55)}
+.cd.l4:hover{box-shadow:0 0 28px rgba(0,255,231,0.8)}
+.day-panel{padding:18px;margin-bottom:14px;}
+.dph{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.dpt{font-family:'Orbitron',monospace;font-size:0.85rem;color:var(--c1);letter-spacing:2px;text-shadow:0 0 14px rgba(0,255,231,0.4);}
+.cbtn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:4px 6px;border-radius:6px;transition:all 0.2s;}
+.cbtn:hover{color:#f87171;transform:rotate(90deg)}
+.dw-list{margin-bottom:12px;min-height:10px}
+.dwi{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:0.88rem;font-weight:500;}
+.dwi:last-child{border-bottom:none}
+.dwi-dot{width:6px;height:6px;border-radius:50%;background:var(--c1);box-shadow:0 0 8px var(--c1);flex-shrink:0;}
+.dw-add{display:flex;gap:8px}
+
+/* ===== YEARLY ===== */
+.leg{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.leg-label{font-size:0.72rem;color:var(--muted);font-weight:600}
+.leg-cells{display:flex;gap:3px}
+.lc{width:13px;height:13px;border-radius:2px}
+.lc0{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.04)}
+.lc1{background:rgba(0,255,231,0.18)}
+.lc2{background:rgba(0,255,231,0.35)}
+.lc3{background:rgba(0,255,231,0.6)}
+.lc4{background:var(--c1);box-shadow:0 0 10px rgba(0,255,231,0.7)}
+.hmap-scroll{overflow-x:auto;padding-bottom:8px;margin-bottom:24px}
+.hmap-wrap{display:flex;gap:0;min-width:760px}
+.hmap-dow{display:flex;flex-direction:column;gap:3px;margin-right:5px;flex-shrink:0;padding-top:22px;}
+.dl{height:13px;font-size:0.58rem;color:var(--muted);display:flex;align-items:center;font-weight:600;letter-spacing:0.5px;}
+.hmap-main{flex:1;min-width:0}
+.hmap-months{display:flex;margin-bottom:4px;height:18px;position:relative;}
+.ml{font-size:0.65rem;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;position:absolute;}
+.hmap-grid{display:flex;gap:3px}
+.hw{display:flex;flex-direction:column;gap:3px}
+.hc{width:13px;height:13px;border-radius:2px;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s;position:relative;}
+.hc:hover{transform:scale(1.6);z-index:10}
+.hc.empty{background:transparent;border:none;cursor:default;pointer-events:none}
+.hc[data-l="0"]{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.04)}
+.hc[data-l="1"]{background:rgba(0,255,231,0.2)}
+.hc[data-l="2"]{background:rgba(0,255,231,0.38)}
+.hc[data-l="3"]{background:rgba(0,255,231,0.65)}
+.hc[data-l="4"]{background:var(--c1);box-shadow:0 0 7px rgba(0,255,231,0.75)}
+.hc.td{outline:1.5px solid var(--c2);outline-offset:1px}
+.hc[data-l="4"]:hover{box-shadow:0 0 14px rgba(0,255,231,0.95)}
+.yst{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:4px}
+.ysc{padding:22px;text-align:center;position:relative;overflow:hidden}
+.ysc::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,255,231,0.04),rgba(180,0,255,0.04));}
+.ysc-n{font-family:'Orbitron',monospace;font-size:2.2rem;font-weight:900;line-height:1;margin-bottom:8px;
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 14px rgba(0,255,231,0.45));}
+.ysc-l{font-size:0.7rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;font-weight:700}
+
+/* ===== TOOLTIP ===== */
+#tip{position:fixed;background:rgba(2,3,10,0.96);border:1px solid rgba(0,255,231,0.32);
+  border-radius:8px;padding:8px 12px;font-size:0.75rem;font-weight:600;color:var(--text);
+  pointer-events:none;z-index:9999;opacity:0;transition:opacity 0.15s;
+  backdrop-filter:blur(18px);box-shadow:0 4px 28px rgba(0,255,231,0.22);white-space:nowrap;}
+#tip.show{opacity:1}
+
+/* ===== RIPPLE ===== */
+.ripple{
+  position:absolute;border-radius:50%;
+  background:rgba(0,255,231,0.25);
+  pointer-events:none;transform:scale(0);
+  animation:rippleAnim 0.6s cubic-bezier(0.4,0,0.2,1) forwards;
+}
+@keyframes rippleAnim{to{transform:scale(4);opacity:0}}
+
+/* ===== NUMBER COUNTER ANIMATION ===== */
+@keyframes countUp{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.num-update{animation:countUp 0.4s cubic-bezier(0.4,0,0.2,1)}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,255,231,0.22);border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,255,231,0.45)}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:600px){
+  .app{padding:14px 12px 60px}
+  .logo-text{font-size:1.2rem;letter-spacing:3px}
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+  .sbar-n{font-size:1.2rem}
+  .tab-btn{font-size:0.78rem;padding:10px 4px}
+  .tab-icon{font-size:0.9rem}
+  .yst{grid-template-columns:repeat(2,1fr)}
+  .ysc-n{font-size:1.7rem}
+  .cd{font-size:0.72rem;border-radius:5px}
+  .cal-wd span{font-size:0.58rem}
+  .add-form{padding:10px}
+  .pt{font-size:0.85rem;letter-spacing:2px}
+  .lang-bar{top:8px;right:8px}
+  .intro-logo{font-size:1.8rem;letter-spacing:6px}
+}
+@media(max-width:400px){
+  header{flex-direction:column;align-items:flex-start}
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.01ms !important;transition-duration:0.01ms !important}
+}
+</style>
+</head>
+<body>
+
+<!-- BG CANVAS -->
+<canvas id="bgCanvas"></canvas>
+<div class="scan"></div>
+
+<!-- INTRO OVERLAY -->
+<div id="introOverlay">
+  <div class="intro-logo">⚡ FITFLOW</div>
+  <div class="intro-bar"><div class="intro-bar-fill"></div></div>
+  <div class="intro-sub" data-i18n-intro="loading">Загрузка системы…</div>
+</div>
+
+<!-- LANG SWITCHER -->
+<div class="lang-bar">
+  <button class="lang-btn active" data-lang="ru">RU</button>
+  <button class="lang-btn" data-lang="en">EN</button>
+  <button class="lang-btn" data-lang="uz">UZ</button>
+</div>
+
+<div class="app">
+  <!-- HEADER -->
+  <header class="stagger-1">
+    <div class="logo">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text">FITFLOW</span>
+    </div>
+    <div class="header-right">
+      <div class="hbadge"><span class="date-text" id="hDate"></span></div>
+      <div class="hbadge streak">🔥 <span class="streak-num" id="hStreak">0</span><span style="color:var(--muted);font-size:0.72rem" id="streakLabel">дней</span></div>
+    </div>
+  </header>
+
+  <!-- QUICK STATS -->
+  <div class="stats-bar stagger-2">
+    <div class="sbar-item"><div class="sbar-n" id="sToday">0</div><div class="sbar-l" data-i18n="today">Сегодня</div></div>
+    <div class="sbar-item"><div class="sbar-n" id="sMonth">0</div><div class="sbar-l" data-i18n="inMonth">В месяце</div></div>
+    <div class="sbar-item"><div class="sbar-n" id="sYear">0</div><div class="sbar-l" data-i18n="forYear">За год</div></div>
+    <div class="sbar-item"><div class="sbar-n" id="sBest">0</div><div class="sbar-l" data-i18n="bestStreak">Рекорд серии</div></div>
+  </div>
+
+  <!-- TABS -->
+  <nav class="tabs stagger-3">
+    <button class="tab-btn active" data-tab="daily"><span class="tab-icon">⚡</span><span data-i18n="tabToday">Сегодня</span></button>
+    <button class="tab-btn" data-tab="monthly"><span class="tab-icon">📅</span><span data-i18n="tabMonth">Месяц</span></button>
+    <button class="tab-btn" data-tab="yearly"><span class="tab-icon">🌌</span><span data-i18n="tabYear">Год</span></button>
+    <div class="tab-indicator"></div>
+  </nav>
+
+  <!-- ===== DAILY ===== -->
+  <div class="panel active stagger-4" id="panel-daily">
+    <div class="ph">
+      <div>
+        <div class="pt" data-i18n="todayWorkouts">Тренировки на сегодня</div>
+        <div class="ps" id="dSub">Загрузка...</div>
+      </div>
+      <div class="prog-ring-wrap">
+        <svg class="prog-ring" viewBox="0 0 44 44">
+          <defs>
+            <linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00ffe7"/>
+              <stop offset="100%" stop-color="#b400ff"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="22" cy="22" r="20"/>
+          <circle class="ring-fill" cx="22" cy="22" r="20" id="ringFill"/>
+        </svg>
+        <div class="ring-pct" id="ringPct">0%</div>
+      </div>
+    </div>
+
+    <!-- MOOD & ENERGY -->
+    <div class="home-sec">
+      <div class="home-sec-lbl" data-i18n="wellbeing">Самочувствие сегодня</div>
+      <div class="emo-grid">
+        <div class="gc emo-card">
+          <div class="emo-title" data-i18n="moodTitle">😊 Настроение</div>
+          <div class="mood-row" id="moodRow">
+            <div class="mood-btn" data-mood="0"><span>😩</span><span class="mlbl" data-i18n="moodBad">Плохо</span></div>
+            <div class="mood-btn" data-mood="1"><span>😕</span><span class="mlbl" data-i18n="moodOk">Норм</span></div>
+            <div class="mood-btn" data-mood="2"><span>😊</span><span class="mlbl" data-i18n="moodGood">Хорошо</span></div>
+            <div class="mood-btn" data-mood="3"><span>🤩</span><span class="mlbl" data-i18n="moodGreat">Отлично</span></div>
+          </div>
+        </div>
+        <div class="gc emo-card">
+          <div class="emo-title" data-i18n="energyTitle">⚡ Энергия</div>
+          <div class="energy-row" id="energyRow">
+            <div class="ebar" data-e="1">1</div>
+            <div class="ebar" data-e="2">2</div>
+            <div class="ebar" data-e="3">3</div>
+            <div class="ebar" data-e="4">4</div>
+            <div class="ebar" data-e="5">5</div>
+          </div>
+          <div class="elabels"><span data-i18n="energyLow">Низкая</span><span data-i18n="energyHigh">Высокая</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI RECOMMENDATIONS TOP -->
+    <div class="home-sec">
+      <div class="gc ai-card">
+        <div class="ai-header">
+          <div class="ai-badge"><div class="ai-dot"></div><span data-i18n="aiTitle">AI Тренировки</span></div>
+          <button class="ai-ask-btn" id="aiAskBtn">✦ <span data-i18n="aiAsk">Подобрать</span></button>
+        </div>
+        <div class="ai-body" id="aiBody">
+          <div class="ai-hint" id="aiHint" data-i18n="aiHint">Укажи настроение и энергию — AI подберёт тренировку</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMER -->
+    <div class="home-sec">
+      <div class="home-sec-lbl" data-i18n="timerTitle">Таймер тренировки</div>
+      <div class="gc timer-card">
+        <div class="timer-left">
+          <div class="timer-lbl" data-i18n="timerTime">Время</div>
+          <div class="timer-disp" id="timerDisp">00:00</div>
+        </div>
+        <div class="timer-right">
+          <div class="tbtns">
+            <button class="tbtn tprimary" id="timerStartBtn">▶ <span data-i18n="timerStart">Старт</span></button>
+            <button class="tbtn tdanger" id="timerResetBtn">↺ <span data-i18n="timerReset">Сброс</span></button>
+          </div>
+          <div class="tpresets" id="timerPresets"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI AUTO-WORKOUTS (replaces quote) -->
+    <div class="home-sec">
+      <div class="home-sec-lbl" data-i18n="autoTrainTitle">Тренировки на выбор</div>
+      <div class="gc ai2-card">
+        <div class="ai2-header">
+          <div class="ai2-badge"><div class="ai2-dot"></div><span data-i18n="autoTrainBadge">Авто-тренировки дня</span></div>
+          <button class="ai2-ask-btn" id="ai2RefreshBtn">↻ <span data-i18n="autoTrainRefresh">Обновить</span></button>
+        </div>
+        <div class="ai2-body" id="ai2Body"></div>
+      </div>
+    </div>
+
+    <div class="wlist" id="wList"></div>
+    <div class="gc add-form">
+      <input class="add-inp" id="wInput" maxlength="80"/>
+      <select class="add-sel" id="wCat">
+        <option value="cardio" data-i18n-opt="cardio">💨 Кардио</option>
+        <option value="strength" data-i18n-opt="strength">💪 Сила</option>
+        <option value="flex" data-i18n-opt="flex">🧘 Гибкость</option>
+        <option value="hiit" data-i18n-opt="hiit">🔥 HIIT</option>
+        <option value="other" data-i18n-opt="other">⚡ Другое</option>
+      </select>
+      <button class="add-btn" id="wAddBtn" data-i18n="addBtn">+ Добавить</button>
+    </div>
+  </div>
+
+  <!-- ===== MONTHLY ===== -->
+  <div class="panel" id="panel-monthly">
+    <div class="ph">
+      <div>
+        <div class="pt" id="mTitle">Месяц</div>
+        <div class="ps" id="mSub">Активных дней: 0</div>
+      </div>
+      <div class="mnav">
+        <button class="nbtn" id="mPrev">◀</button>
+        <button class="nbtn" id="mNext">▶</button>
+      </div>
+    </div>
+    <div class="gc cal-wrap">
+      <div class="cal-wd" id="calWd">
+        <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    <div class="gc day-panel" id="dayPanel" style="display:none">
+      <div class="dph">
+        <div class="dpt" id="dpTitle"></div>
+        <button class="cbtn" id="dpClose">✕</button>
+      </div>
+      <div class="dw-list" id="dpList"></div>
+      <div class="dw-add">
+        <input class="add-inp" id="dpInput"/>
+        <button class="add-btn sm" id="dpAdd">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== YEARLY ===== -->
+  <div class="panel" id="panel-yearly">
+    <div class="ph">
+      <div>
+        <div class="pt" id="yTitle">Год</div>
+        <div class="ps" id="ySub">Активность за год</div>
+      </div>
+    </div>
+    <div class="leg">
+      <span class="leg-label" data-i18n="less">Меньше</span>
+      <div class="leg-cells">
+        <div class="lc lc0"></div><div class="lc lc1"></div>
+        <div class="lc lc2"></div><div class="lc lc3"></div><div class="lc lc4"></div>
+      </div>
+      <span class="leg-label" data-i18n="more">Больше</span>
+    </div>
+    <div class="hmap-scroll">
+      <div class="hmap-wrap">
+        <div class="hmap-dow" id="hmDow"></div>
+        <div class="hmap-main">
+          <div class="hmap-months" id="hmMonths"></div>
+          <div class="hmap-grid" id="hmGrid"></div>
+        </div>
+      </div>
+    </div>
+    <div class="yst">
+      <div class="gc ysc"><div class="ysc-n" id="ysActive">0</div><div class="ysc-l" data-i18n="activeDays">Активных дней</div></div>
+      <div class="gc ysc"><div class="ysc-n" id="ysTotal">0</div><div class="ysc-l" data-i18n="totalWorkouts">Тренировок</div></div>
+      <div class="gc ysc"><div class="ysc-n" id="ysBest">0</div><div class="ysc-l" data-i18n="bestStreak">Лучшая серия</div></div>
+      <div class="gc ysc"><div class="ysc-n" id="ysMonth">0</div><div class="ysc-l" data-i18n="thisMonth">В этом месяце</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="tip"></div>
+
+<script>
+// ===== VIVID ANIMATED BACKGROUND =====
+(function(){
+  const canvas = document.getElementById('bgCanvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let w, h, particles = [];
+  const COLORS = ['#00ffe7','#b400ff','#ff006e','#ffe600','#00b3ff','#ffffff'];
+
+  function resize(){
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function rand(min,max){ return Math.random()*(max-min)+min; }
+
+  function makeParticle(){
+    return {
+      x: rand(0,w), y: rand(0,h),
+      r: rand(0.8, 2.8),
+      vx: rand(-0.15,0.15), vy: rand(-0.18,-0.04),
+      color: COLORS[Math.floor(Math.random()*COLORS.length)],
+      alpha: rand(0.2,0.7),
+      pulse: rand(0,Math.PI*2),
+      pulseSpeed: rand(0.006,0.022)
+    };
+  }
+
+  const PARTICLE_COUNT = Math.min(100, Math.floor((window.innerWidth*window.innerHeight)/12000));
+  for(let i=0;i<PARTICLE_COUNT;i++) particles.push(makeParticle());
+
+  // More vivid aurora blobs — more of them, higher opacity, wider spread
+  const blobs = [
+    {bx:0.1,  by:0.08, r:0.55, c:'0,255,231',   t:0,   sp:0.00020, amp:0.10, baseA:0.28},
+    {bx:0.9,  by:0.85, r:0.52, c:'180,0,255',    t:2.1, sp:0.00022, amp:0.09, baseA:0.30},
+    {bx:0.75, by:0.2,  r:0.38, c:'255,0,110',    t:4.3, sp:0.00028, amp:0.08, baseA:0.22},
+    {bx:0.22, by:0.78, r:0.34, c:'255,230,0',    t:6.2, sp:0.00016, amp:0.07, baseA:0.16},
+    {bx:0.55, by:0.5,  r:0.28, c:'0,179,255',    t:1.5, sp:0.00024, amp:0.12, baseA:0.14},
+    {bx:0.4,  by:0.15, r:0.22, c:'0,255,231',    t:3.8, sp:0.00030, amp:0.06, baseA:0.12},
+  ];
+
+  // Shooting star particles
+  const stars = [];
+  function makeStar(){
+    return {
+      x: rand(0,w), y: rand(0,h*0.6),
+      len: rand(60,200),
+      vx: rand(2,5), vy: rand(0.5,2),
+      alpha: rand(0.4,0.8),
+      life: 0, maxLife: rand(60,120)
+    };
+  }
+  let nextStar = rand(120,300);
+
+  function hexToRgba(hex,a){
+    const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  let frame=0;
+  function draw(){
+    frame++;
+    ctx.clearRect(0,0,w,h);
+
+    // Deep space gradient base
+    const grad = ctx.createRadialGradient(w*0.5, h*0.35, 0, w*0.5, h*0.5, Math.max(w,h)*0.75);
+    grad.addColorStop(0, 'rgba(8,8,32,0.6)');
+    grad.addColorStop(1, 'rgba(2,3,10,0.85)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,w,h);
+
+    // Aurora blobs
+    blobs.forEach(b=>{
+      b.t += b.sp*16;
+      const cx = (b.bx + Math.sin(b.t)*b.amp)*w;
+      const cy = (b.by + Math.cos(b.t*0.75)*b.amp)*h;
+      const radius = b.r * Math.max(w,h) * (1 + Math.sin(b.t*1.4)*0.07);
+      const g2 = ctx.createRadialGradient(cx,cy,0,cx,cy,radius);
+      // Extra vivid: center bright, mid-glow
+      g2.addColorStop(0, `rgba(${b.c},${b.baseA})`);
+      g2.addColorStop(0.35, `rgba(${b.c},${b.baseA*0.6})`);
+      g2.addColorStop(0.7, `rgba(${b.c},${b.baseA*0.18})`);
+      g2.addColorStop(1, `rgba(${b.c},0)`);
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = g2;
+      ctx.fillRect(0,0,w,h);
+      ctx.globalCompositeOperation = 'source-over';
+    });
+
+    // Shooting stars
+    frame++;
+    nextStar--;
+    if(nextStar<=0){ stars.push(makeStar()); nextStar=rand(180,400); }
+    stars.forEach((s,i)=>{
+      s.x+=s.vx; s.y+=s.vy; s.life++;
+      const a = s.alpha*(1-s.life/s.maxLife);
+      if(a<=0||s.life>=s.maxLife){ stars.splice(i,1); return; }
+      ctx.beginPath();
+      ctx.moveTo(s.x,s.y);
+      ctx.lineTo(s.x-s.vx*s.len/5, s.y-s.vy*s.len/5);
+      const sg=ctx.createLinearGradient(s.x,s.y,s.x-s.vx*s.len/5,s.y-s.vy*s.len/5);
+      sg.addColorStop(0,`rgba(255,255,255,${a})`);
+      sg.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle=sg;
+      ctx.lineWidth=1.5;
+      ctx.stroke();
+    });
+
+    // Floating particles (embers)
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      p.pulse+=p.pulseSpeed;
+      if(p.y<-10){ p.y=h+10; p.x=rand(0,w); }
+      if(p.x<-10) p.x=w+10;
+      if(p.x>w+10) p.x=-10;
+      const tw=(Math.sin(p.pulse)+1)/2;
+      const a=p.alpha*(0.35+tw*0.65);
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=hexToRgba(p.color,a);
+      ctx.shadowBlur=p.r>2?14:8;
+      ctx.shadowColor=p.color;
+      ctx.fill();
+      ctx.shadowBlur=0;
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ===== i18n =====
+const LANGS = {
+  ru:{
+    today:'Сегодня',inMonth:'В месяце',forYear:'За год',bestStreak:'Рекорд серии',
+    tabToday:'Сегодня',tabMonth:'Месяц',tabYear:'Год',
+    todayWorkouts:'Тренировки на сегодня',addBtn:'+ Добавить',
+    less:'Меньше',more:'Больше',
+    activeDays:'Активных дней',totalWorkouts:'Тренировок',thisMonth:'В этом месяце',
+    streakDays:'дней',
+    doneOf:(d,t)=>`Выполнено: ${d} из ${t}`,
+    activeDaysOf:(n)=>`Активных дней: ${n}`,
+    yearlyActivity:(y)=>`Активность ${y}`,
+    yearlySubtitle:(w,d)=>`Тренировок за год: ${w} · Активных дней: ${d}`,
+    noWorkouts:'Нет тренировок на сегодня.<br>Добавь первую ниже!',
+    noDayWorkouts:'Нет тренировок — добавь ниже',
+    inputPlaceholder:'Новая тренировка…',
+    dpInputPlaceholder:'Добавить тренировку…',
+    tipCount:(n,ds)=>n>0?`${ds} — ${n} тренировок`:`${ds} — нет тренировок`,
+    calWd:['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],
+    months:['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],
+    monthsGen:['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'],
+    monthsShort:['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],
+    dowShort:['Пн','','Ср','','Пт','','Вс'],
+    catLabel:{cardio:'💨 Кардио',strength:'💪 Сила',flex:'🧘 Гибкость',hiit:'🔥 HIIT',other:'⚡ Другое',daily:'🎯 Задание дня'},
+    defaultWorkout:'Тренировка',dateLocale:'ru-RU',
+    dateOpts:{weekday:'long',year:'numeric',month:'long',day:'numeric'},
+    wellbeing:'Самочувствие сегодня',
+    moodTitle:'😊 Настроение',moodBad:'Плохо',moodOk:'Норм',moodGood:'Хорошо',moodGreat:'Отлично',
+    energyTitle:'⚡ Энергия',energyLow:'Низкая',energyHigh:'Высокая',
+    aiTitle:'AI Тренировки',aiAsk:'Подобрать',
+    aiHint:'Укажи настроение и энергию — AI подберёт тренировку',
+    timerTitle:'Таймер тренировки',timerTime:'Время',
+    timerStart:'Старт',timerPause:'Пауза',timerReset:'Сброс',
+    timerPresets:['15 мин','30 мин','45 мин','1 час'],
+    autoTrainTitle:'Тренировки на выбор',
+    autoTrainBadge:'Авто-тренировки дня',
+    autoTrainRefresh:'Обновить',
+    aiAddBtn:'+ В план',aiLoading:'Подбираю тренировки…',
+    loading:'Загрузка системы…',
+  },
+  en:{
+    today:'Today',inMonth:'This Month',forYear:'This Year',bestStreak:'Best Streak',
+    tabToday:'Today',tabMonth:'Month',tabYear:'Year',
+    todayWorkouts:"Today's Workouts",addBtn:'+ Add',
+    less:'Less',more:'More',
+    activeDays:'Active Days',totalWorkouts:'Workouts',thisMonth:'This Month',
+    streakDays:'days',
+    doneOf:(d,t)=>`Done: ${d} of ${t}`,
+    activeDaysOf:(n)=>`Active days: ${n}`,
+    yearlyActivity:(y)=>`Activity ${y}`,
+    yearlySubtitle:(w,d)=>`Workouts this year: ${w} · Active days: ${d}`,
+    noWorkouts:"No workouts today.<br>Add your first one below!",
+    noDayWorkouts:'No workouts — add one below',
+    inputPlaceholder:'New workout…',
+    dpInputPlaceholder:'Add workout…',
+    tipCount:(n,ds)=>n>0?`${ds} — ${n} workouts`:`${ds} — no workouts`,
+    calWd:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    months:['January','February','March','April','May','June','July','August','September','October','November','December'],
+    monthsGen:['January','February','March','April','May','June','July','August','September','October','November','December'],
+    monthsShort:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    dowShort:['Mon','','Wed','','Fri','','Sun'],
+    catLabel:{cardio:'💨 Cardio',strength:'💪 Strength',flex:'🧘 Flexibility',hiit:'🔥 HIIT',other:'⚡ Other',daily:'🎯 Daily Challenge'},
+    defaultWorkout:'Workout',dateLocale:'en-US',
+    dateOpts:{weekday:'long',year:'numeric',month:'long',day:'numeric'},
+    wellbeing:"Today's Wellbeing",
+    moodTitle:'😊 Mood',moodBad:'Bad',moodOk:'Okay',moodGood:'Good',moodGreat:'Great',
+    energyTitle:'⚡ Energy',energyLow:'Low',energyHigh:'High',
+    aiTitle:'AI Workouts',aiAsk:'Suggest',
+    aiHint:'Set your mood & energy — AI will pick a workout for you',
+    timerTitle:'Workout Timer',timerTime:'Time',
+    timerStart:'Start',timerPause:'Pause',timerReset:'Reset',
+    timerPresets:['15 min','30 min','45 min','1 hr'],
+    autoTrainTitle:'Pick a Workout',
+    autoTrainBadge:'Auto Workouts',
+    autoTrainRefresh:'Refresh',
+    aiAddBtn:'+ Add',aiLoading:'Finding workouts…',
+    loading:'Loading system…',
+  },
+  uz:{
+    today:'Bugun',inMonth:'Bu oyda',forYear:'Bu yil',bestStreak:'Rekord seriya',
+    tabToday:'Bugun',tabMonth:'Oy',tabYear:'Yil',
+    todayWorkouts:'Bugungi mashqlar',addBtn:"+ Qo'shish",
+    less:'Kam',more:"Ko'p",
+    activeDays:'Faol kunlar',totalWorkouts:'Mashqlar',thisMonth:'Bu oy',
+    streakDays:'kun',
+    doneOf:(d,t)=>`Bajarildi: ${d} / ${t}`,
+    activeDaysOf:(n)=>`Faol kunlar: ${n}`,
+    yearlyActivity:(y)=>`${y} yil faolligi`,
+    yearlySubtitle:(w,d)=>`Yil davomida mashqlar: ${w} · Faol kunlar: ${d}`,
+    noWorkouts:"Bugun mashq yo'q.<br>Quyida birinchisini qo'shing!",
+    noDayWorkouts:"Mashqlar yo'q — quyida qo'shing",
+    inputPlaceholder:'Yangi mashq…',
+    dpInputPlaceholder:"Mashq qo'shish…",
+    tipCount:(n,ds)=>n>0?`${ds} — ${n} mashq`:`${ds} — mashq yo'q`,
+    calWd:['Du','Se','Ch','Pa','Ju','Sh','Ya'],
+    months:['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'],
+    monthsGen:['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'],
+    monthsShort:['Yan','Fev','Mar','Apr','May','Iyu','Iyl','Avg','Sen','Okt','Noy','Dek'],
+    dowShort:['Du','','Ch','','Ju','','Ya'],
+    catLabel:{cardio:'💨 Kardio',strength:'💪 Kuch',flex:'🧘 Egiluvchanlik',hiit:'🔥 HIIT',other:'⚡ Boshqa',daily:'🎯 Kunlik vazifa'},
+    defaultWorkout:'Mashq',dateLocale:'uz-UZ',
+    dateOpts:{weekday:'long',year:'numeric',month:'long',day:'numeric'},
+    wellbeing:"Bugungi ahvol",
+    moodTitle:'😊 Kayfiyat',moodBad:'Yomon',moodOk:'Normal',moodGood:'Yaxshi',moodGreat:'Ajoyib',
+    energyTitle:'⚡ Energiya',energyLow:'Past',energyHigh:'Baland',
+    aiTitle:'AI Mashqlar',aiAsk:'Tanlash',
+    aiHint:"Kayfiyat va energiyangizni belgilang — AI mashq tanlaydi",
+    timerTitle:'Mashq taymer',timerTime:'Vaqt',
+    timerStart:'Boshlash',timerPause:'Pauza',timerReset:'Qayta',
+    timerPresets:['15 daq','30 daq','45 daq','1 soat'],
+    autoTrainTitle:"Mashqni tanlang",
+    autoTrainBadge:'Kunlik mashqlar',
+    autoTrainRefresh:'Yangilash',
+    aiAddBtn:"+ Qo'shish",aiLoading:'Mashqlar tanlanmoqda…',
+    loading:'Tizim yuklanmoqda…',
+  }
+};
+
+let currentLang = (()=>{ try{return localStorage.getItem('ff_lang')||'ru'}catch(e){return'ru'} })();
+function t(){ return LANGS[currentLang]; }
+
+function applyI18n(){
+  const L=t();
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.dataset.i18n; if(L[k]) el.textContent=L[k];
+  });
+  const sl=document.getElementById('streakLabel'); if(sl) sl.textContent=L.streakDays;
+  const wi=document.getElementById('wInput'); if(wi) wi.placeholder=L.inputPlaceholder;
+  const dp=document.getElementById('dpInput'); if(dp) dp.placeholder=L.dpInputPlaceholder;
+  document.querySelectorAll('#wCat option').forEach(opt=>{
+    const k=opt.dataset.i18nOpt; if(k&&L.catLabel[k]) opt.textContent=L.catLabel[k];
+  });
+  const calWd=document.getElementById('calWd');
+  if(calWd){ const sp=calWd.querySelectorAll('span'); L.calWd.forEach((d,i)=>{if(sp[i]) sp[i].textContent=d;}); }
+  // intro sub
+  const is=document.querySelector('[data-i18n-intro="loading"]'); if(is) is.textContent=L.loading;
+  renderTimerPresets();
+  updateTimerBtn();
+  renderAutoWorkouts();
+}
+
+document.querySelectorAll('.lang-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    currentLang=btn.dataset.lang;
+    try{localStorage.setItem('ff_lang',currentLang)}catch(e){}
+    document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b===btn));
+    applyI18n();
+    initHeader();
+    if(activeTab==='daily')   renderDaily();
+    if(activeTab==='monthly') renderMonthly();
+    if(activeTab==='yearly')  renderYearly();
+  });
+});
+
+// ===== HELPERS =====
+const $=id=>document.getElementById(id);
+const today=new Date();
+function dk(d){return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
+function p2(n){return String(n).padStart(2,'0')}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+const todayKey=dk(today);
+
+// ===== RIPPLE =====
+function addRipple(el,e){
+  const r=document.createElement('div'); r.className='ripple';
+  const rect=el.getBoundingClientRect();
+  const size=Math.max(rect.width,rect.height)*2;
+  r.style.width=r.style.height=size+'px';
+  r.style.left=(e.clientX-rect.left-size/2)+'px';
+  r.style.top=(e.clientY-rect.top-size/2)+'px';
+  el.style.position='relative'; el.style.overflow='hidden';
+  el.appendChild(r);
+  setTimeout(()=>r.remove(),600);
+}
+
+// ===== STATE =====
+let S=(()=>{ try{const v=localStorage.getItem('ff3');if(v)return JSON.parse(v);}catch(e){} return{workouts:{}}; })();
+function save(){ try{localStorage.setItem('ff3',JSON.stringify(S))}catch(e){} }
+function ensure(k){ if(!S.workouts[k]) S.workouts[k]=[]; }
+
+// ===== SEED DEMO =====
+function seedDemo(){
+  const cats=['cardio','strength','flex','hiit','other'];
+  const names=['Бег 5 км','Бег 10 км','Велосипед 40 мин','Прыжки на скакалке 20 мин','Плавание 1 км','Жим лёжа 4×10','Приседания 5×12','Подтягивания 4×8','Становая тяга 3×8','Жим гантелей 4×12','Йога 30 мин','Растяжка 20 мин','Пилатес 45 мин','HIIT 20 мин','Табата 16 мин','Круговая тренировка 30 мин','Баскетбол 1 час','Футбол 1.5 часа','Бокс в зале 1 час','Планка 5 мин','Гребля 30 мин','Эллипсоид 45 мин','Спринты 8×50 м','Гиря 24 кг swing 5×20'];
+  function rn(n){return Math.floor(Math.random()*n)}
+  function ritem(){return{name:names[rn(names.length)],category:cats[rn(cats.length)],done:true}}
+  ensure(todayKey);
+  S.workouts[todayKey]=[
+    {name:'Утренняя пробежка 5 км',category:'cardio',done:true},
+    {name:'Жим лёжа 4×10 + Жим гантелей',category:'strength',done:true},
+    {name:'Растяжка и заминка 15 мин',category:'flex',done:false},
+  ];
+  for(let i=1;i<=180;i++){
+    if(rn(10)<3) continue;
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const intensity=i<30?0.85:i<90?0.7:0.55;
+    if(Math.random()>intensity) continue;
+    const k=dk(d); ensure(k);
+    const count=rn(4)+1;
+    for(let j=0;j<count;j++) S.workouts[k].push(ritem());
+  }
+  save();
+}
+if(Object.keys(S.workouts).length===0) seedDemo();
+
+// ===== STATS =====
+function calcStats(){
+  const year=today.getFullYear(),month=today.getMonth();
+  let totalYear=0,activeDays=0,thisMonth=0;
+  Object.entries(S.workouts).forEach(([k,ws])=>{
+    const done=ws.filter(w=>w.done).length; if(!done) return;
+    const d=new Date(k);
+    if(d.getFullYear()===year){totalYear+=done;activeDays++;}
+    if(d.getFullYear()===year&&d.getMonth()===month) thisMonth+=done;
+  });
+  const todayDone=(S.workouts[todayKey]||[]).filter(w=>w.done).length;
+  let streak=0;const dd=new Date(today);
+  while(true){
+    const k=dk(dd),done=(S.workouts[k]||[]).filter(w=>w.done).length;
+    if(done>0){streak++}else if(k!==todayKey){break}
+    dd.setDate(dd.getDate()-1);if(dd.getFullYear()<year-1)break;
+  }
+  let best=0,cur=0;
+  const start=new Date(year,0,1),end=new Date(year,11,31);
+  for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
+    const done=(S.workouts[dk(d)]||[]).filter(w=>w.done).length;
+    if(done>0){cur++;best=Math.max(best,cur)}else cur=0;
+  }
+  return{todayDone,thisMonth,totalYear,activeDays,streak,best};
+}
+
+function animateNum(el, val){
+  el.textContent=val;
+  el.classList.remove('num-update');
+  void el.offsetWidth;
+  el.classList.add('num-update');
+}
+
+function updateGlobalStats(){
+  const st=calcStats();
+  animateNum($('hStreak'),st.streak);
+  animateNum($('sToday'),st.todayDone);
+  animateNum($('sMonth'),st.thisMonth);
+  animateNum($('sYear'),st.totalYear);
+  animateNum($('sBest'),st.best);
+}
+
+function initHeader(){
+  const L=t();
+  $('hDate').textContent=today.toLocaleDateString(L.dateLocale,L.dateOpts);
+  updateGlobalStats();
+}
+
+// ===== TABS WITH DIRECTION-AWARE TRANSITIONS =====
+const tabBtns=document.querySelectorAll('.tab-btn');
+const panels=document.querySelectorAll('.panel');
+const ind=document.querySelector('.tab-indicator');
+const TAB_ORDER=['daily','monthly','yearly'];
+let activeTab='daily';
+
+function setTab(name){
+  if(name===activeTab) return;
+  const prevIdx=TAB_ORDER.indexOf(activeTab);
+  const nextIdx=TAB_ORDER.indexOf(name);
+  const dir=nextIdx>prevIdx?'left':'right';
+
+  // hide current panel with leave animation
+  const curPanel=document.getElementById('panel-'+activeTab);
+  if(curPanel){
+    curPanel.classList.remove('active','slide-left','slide-right');
+    void curPanel.offsetWidth;
+    curPanel.style.display='block';
+    curPanel.style.pointerEvents='none';
+    curPanel.style.position='absolute';
+    curPanel.style.width='100%';
+    const leaveAnim=dir==='left'?'slide-right':'slide-left';
+    // just fade out quickly
+    curPanel.style.animation='panelLeave 0.28s cubic-bezier(0.4,0,0.2,1) forwards';
+    setTimeout(()=>{
+      curPanel.style.display='none';
+      curPanel.style.position='';
+      curPanel.style.animation='';
+      curPanel.style.pointerEvents='';
+    },280);
+  }
+
+  activeTab=name;
+  tabBtns.forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+
+  // show new panel
+  const newPanel=document.getElementById('panel-'+name);
+  if(newPanel){
+    newPanel.style.display='block';
+    newPanel.classList.remove('slide-left','slide-right','entering');
+    void newPanel.offsetWidth;
+    newPanel.classList.add(dir==='left'?'slide-left':'slide-right');
+    newPanel.classList.add('active');
+    setTimeout(()=>newPanel.classList.remove('slide-left','slide-right'),420);
+  }
+
+  // move indicator
+  const ab=document.querySelector('.tab-btn.active');
+  if(ab){
+    const nav=document.querySelector('.tabs');
+    const nr=nav.getBoundingClientRect(),br=ab.getBoundingClientRect();
+    ind.style.width=br.width+'px';
+    ind.style.transform=`translateX(${br.left-nr.left-5}px)`;
+  }
+
+  if(name==='daily')   renderDaily();
+  if(name==='monthly') renderMonthly();
+  if(name==='yearly')  renderYearly();
+}
+
+tabBtns.forEach(b=>{
+  b.addEventListener('click',(e)=>{
+    addRipple(b,e);
+    setTab(b.dataset.tab);
+  });
+});
+
+// ===== CAT CLASSES =====
+const catClass={cardio:'t-cardio',strength:'t-strength',flex:'t-flex',hiit:'t-hiit',other:'t-other',daily:'t-daily'};
+
+// ===== DAILY =====
+function renderDaily(){
+  ensure(todayKey);
+  const ws=S.workouts[todayKey],list=$('wList'),L=t();
+  list.innerHTML='';
+  if(ws.length===0){
+    list.innerHTML=`<div class="empty-state"><span class="empty-icon">🏋️</span><p>${L.noWorkouts}</p></div>`;
+  } else {
+    ws.forEach((w,i)=>{
+      const div=document.createElement('div');
+      div.className='wi'+(w.done?' done':'');
+      div.style.animationDelay=(i*0.055)+'s';
+      div.innerHTML=`<div class="wchk">${w.done?'✓':''}</div>
+        <div class="winfo">
+          <div class="wname">${esc(w.name)}</div>
+          <span class="wtag ${catClass[w.category]||'t-other'}">${L.catLabel[w.category]||L.catLabel.other}</span>
+        </div>
+        <button class="wdel" title="✕">✕</button>`;
+      div.querySelector('.wchk').addEventListener('click',(e)=>{
+        addRipple(div,e);
+        w.done=!w.done; save(); renderDaily(); updateGlobalStats();
+        if(activeTab==='yearly') renderYearly();
+      });
+      div.querySelector('.wdel').addEventListener('click',e=>{
+        e.stopPropagation();
+        div.style.animation='panelLeave 0.25s ease forwards';
+        setTimeout(()=>{ ws.splice(i,1); save(); renderDaily(); updateGlobalStats(); },230);
+      });
+      list.appendChild(div);
+    });
+  }
+  updateRing(ws);
+}
+
+function updateRing(ws){
+  const L=t(),done=ws.filter(w=>w.done).length,total=ws.length;
+  const pct=total?Math.round(done/total*100):0;
+  $('dSub').textContent=L.doneOf(done,total);
+  $('ringPct').textContent=pct+'%';
+  const c=2*Math.PI*20;
+  $('ringFill').style.strokeDashoffset=c-(pct/100)*c;
+}
+
+$('wAddBtn').addEventListener('click',(e)=>{ addRipple($('wAddBtn'),e); addDaily(); });
+$('wInput').addEventListener('keydown',e=>{ if(e.key==='Enter') addDaily(); });
+function addDaily(){
+  const inp=$('wInput'),sel=$('wCat'),name=inp.value.trim();
+  if(!name){inp.focus();return;}
+  ensure(todayKey);
+  S.workouts[todayKey].push({name,category:sel.value,done:false});
+  save(); inp.value=''; inp.focus(); renderDaily(); updateGlobalStats();
+}
+
+// ===== MONTHLY =====
+let vMonth=today.getMonth(),vYear=today.getFullYear(),selDayKey=null;
+
+function renderMonthly(){
+  const L=t();
+  $('mTitle').textContent=`${L.months[vMonth]} ${vYear}`;
+  const first=new Date(vYear,vMonth,1);
+  const days=new Date(vYear,vMonth+1,0).getDate();
+  let dow=first.getDay(); dow=(dow+6)%7;
+  const calWd=$('calWd'),spans=calWd.querySelectorAll('span');
+  L.calWd.forEach((d,i)=>{if(spans[i]) spans[i].textContent=d;});
+  const grid=$('calGrid'); grid.innerHTML='';
+  let active=0;
+  for(let i=0;i<dow;i++){ const e=document.createElement('div');e.className='cd empty';grid.appendChild(e); }
+  for(let d=1;d<=days;d++){
+    const k=`${vYear}-${p2(vMonth+1)}-${p2(d)}`;
+    const ws=S.workouts[k]||[],done=ws.filter(w=>w.done).length;
+    const isToday=k===todayKey;
+    let lvl=0;
+    if(ws.length>0){if(done===0)lvl=1;else if(done<=1)lvl=2;else if(done<=3)lvl=3;else lvl=4;active++;}
+    const cell=document.createElement('div');
+    cell.className=`cd l${lvl}${isToday?' today':''}${ws.length>0?' has-w':''}`;
+    cell.textContent=d;
+    cell.style.animationDelay=(d*0.01)+'s';
+    cell.addEventListener('click',(e)=>{ addRipple(cell,e); openDayPanel(k,d); });
+    grid.appendChild(cell);
+  }
+  $('mSub').textContent=L.activeDaysOf(active);
+}
+
+$('mPrev').addEventListener('click',()=>{ vMonth--;if(vMonth<0){vMonth=11;vYear--;} renderMonthly(); });
+$('mNext').addEventListener('click',()=>{ vMonth++;if(vMonth>11){vMonth=0;vYear++;} renderMonthly(); });
+
+function openDayPanel(key,d){
+  selDayKey=key;
+  const L=t();
+  $('dpTitle').textContent=`${d} ${L.monthsGen[vMonth]} ${vYear}`;
+  renderDayPanel();
+  const p=$('dayPanel');
+  p.style.animation='panelEnter 0.35s cubic-bezier(0.4,0,0.2,1) both';
+  p.style.display='block';
+  p.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function renderDayPanel(){
+  const list=$('dpList'),L=t();
+  list.innerHTML='';
+  const ws=(selDayKey&&S.workouts[selDayKey])||[];
+  if(ws.length===0){list.innerHTML=`<div style="color:var(--muted);font-size:0.82rem;padding:4px 0">${L.noDayWorkouts}</div>`;return;}
+  ws.forEach((w,i)=>{
+    const div=document.createElement('div');div.className='dwi';
+    div.innerHTML=`<div class="dwi-dot"></div><span style="flex:1">${esc(w.name)}</span><button class="wdel" style="opacity:1;font-size:0.8rem">✕</button>`;
+    div.querySelector('.wdel').addEventListener('click',()=>{
+      ws.splice(i,1);
+      if(ws.length===0) delete S.workouts[selDayKey];
+      else S.workouts[selDayKey]=ws;
+      save();renderDayPanel();renderMonthly();updateGlobalStats();
+    });
+    list.appendChild(div);
+  });
+}
+
+$('dpClose').addEventListener('click',()=>{
+  const p=$('dayPanel');
+  p.style.animation='panelLeave 0.25s ease forwards';
+  setTimeout(()=>{ p.style.display='none'; p.style.animation=''; selDayKey=null; },250);
+});
+$('dpAdd').addEventListener('click',addDayW);
+$('dpInput').addEventListener('keydown',e=>{if(e.key==='Enter')addDayW();});
+function addDayW(){
+  const inp=$('dpInput'),name=inp.value.trim();
+  if(!name||!selDayKey) return;
+  ensure(selDayKey);
+  S.workouts[selDayKey].push({name,category:'other',done:true});
+  save();inp.value='';renderDayPanel();renderMonthly();updateGlobalStats();
+  if(activeTab==='yearly') renderYearly();
+}
+
+// ===== YEARLY =====
+function renderYearly(){
+  const year=today.getFullYear(),L=t();
+  $('yTitle').textContent=L.yearlyActivity(year);
+  const start=new Date(year,0,1);
+  let sdow=start.getDay();sdow=(sdow+6)%7;
+  const cells=[];
+  for(let i=0;i<sdow;i++) cells.push(null);
+  for(let i=0;i<365+(isLeap(year)?1:0);i++){
+    const d=new Date(start);d.setDate(d.getDate()+i);
+    if(d.getFullYear()!==year)break;cells.push(d);
+  }
+  while(cells.length%7!==0) cells.push(null);
+  const weeks=[];for(let i=0;i<cells.length;i+=7)weeks.push(cells.slice(i,i+7));
+
+  const dow=$('hmDow');dow.innerHTML='';
+  L.dowShort.forEach(l=>{const d=document.createElement('div');d.className='dl';d.textContent=l;dow.appendChild(d);});
+
+  const mLabels=$('hmMonths');mLabels.innerHTML='';
+  let lastM=-1;
+  weeks.forEach((wk,wi)=>{
+    wk.forEach(day=>{
+      if(day&&day.getMonth()!==lastM){
+        lastM=day.getMonth();
+        const l=document.createElement('div');l.className='ml';
+        l.style.left=(wi*(13+3))+'px';l.textContent=L.monthsShort[lastM];
+        mLabels.appendChild(l);
+      }
+    });
+  });
+
+  const grid=$('hmGrid');grid.innerHTML='';
+  let totalW=0,activeDays=0;
+  weeks.forEach((wk,wi)=>{
+    const col=document.createElement('div');col.className='hw';
+    wk.forEach(day=>{
+      const cell=document.createElement('div');
+      if(!day){cell.className='hc empty';col.appendChild(cell);return;}
+      const k=dk(day),done=(S.workouts[k]||[]).filter(w=>w.done).length;
+      totalW+=done;if(done>0)activeDays++;
+      let lvl=0;if(done===1)lvl=1;else if(done===2)lvl=2;else if(done===3)lvl=3;else if(done>=4)lvl=4;
+      cell.className='hc'+(k===todayKey?' td':'');
+      cell.dataset.l=lvl;cell.dataset.date=k;cell.dataset.count=done;
+      cell.style.opacity='0';
+      cell.style.transition=`opacity 0.3s ${wi*0.003}s`;
+      cell.addEventListener('mouseenter',e=>showTip(e,day,done));
+      cell.addEventListener('mouseleave',hideTip);
+      cell.addEventListener('click',()=>{
+        ensure(k);
+        S.workouts[k].push({name:L.defaultWorkout,category:'other',done:true});
+        save();renderYearly();updateGlobalStats();
+      });
+      col.appendChild(cell);
+    });
+    grid.appendChild(col);
+  });
+
+  // fade in cells
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.hc:not(.empty)').forEach(c=>{ c.style.opacity='1'; });
+  });
+
+  let best=0,cur=0;
+  const s=new Date(year,0,1);
+  for(let d=new Date(s);d.getFullYear()===year;d.setDate(d.getDate()+1)){
+    const done=(S.workouts[dk(d)]||[]).filter(w=>w.done).length;
+    if(done>0){cur++;best=Math.max(best,cur)}else cur=0;
+  }
+  let thisM=0;
+  const m=today.getMonth(),mDays=new Date(year,m+1,0).getDate();
+  for(let d=1;d<=mDays;d++){
+    const k=`${year}-${p2(m+1)}-${p2(d)}`;
+    thisM+=(S.workouts[k]||[]).filter(w=>w.done).length;
+  }
+  $('ysActive').textContent=activeDays;
+  $('ysTotal').textContent=totalW;
+  $('ysBest').textContent=best;
+  $('ysMonth').textContent=thisM;
+  $('ySub').textContent=L.yearlySubtitle(totalW,activeDays);
+}
+
+function isLeap(y){return(y%4===0&&y%100!==0)||y%400===0}
+
+// ===== TOOLTIP =====
+const tip=$('tip');
+function showTip(e,day,count){
+  const L=t(),opts={day:'numeric',month:'short',weekday:'short'};
+  const ds=day.toLocaleDateString(L.dateLocale,opts);
+  tip.textContent=L.tipCount(count,ds);tip.classList.add('show');moveTip(e);
+}
+function hideTip(){tip.classList.remove('show')}
+document.addEventListener('mousemove',e=>{if(tip.classList.contains('show'))moveTip(e);});
+function moveTip(e){
+  tip.style.left=Math.min(e.clientX+14,window.innerWidth-200)+'px';
+  tip.style.top=Math.max(e.clientY-40,8)+'px';
+}
+
+// ===== MOOD & ENERGY =====
+let selectedMood=-1,selectedEnergy=-1;
+document.getElementById('moodRow').addEventListener('click',e=>{
+  const btn=e.target.closest('.mood-btn');if(!btn)return;
+  selectedMood=parseInt(btn.dataset.mood);
+  document.querySelectorAll('.mood-btn').forEach(b=>b.classList.toggle('sel',b===btn));
+});
+document.getElementById('energyRow').addEventListener('click',e=>{
+  const bar=e.target.closest('.ebar');if(!bar)return;
+  selectedEnergy=parseInt(bar.dataset.e);
+  document.querySelectorAll('.ebar').forEach(b=>{
+    b.className='ebar';
+    if(parseInt(b.dataset.e)<=selectedEnergy) b.classList.add('e'+selectedEnergy);
+  });
+});
+
+// ===== TIMER =====
+let timerElapsed=0,timerPreset=0,timerRunning=false,timerInterval=null;
+const PRESETS_SEC=[900,1800,2700,3600];
+function renderTimerPresets(){
+  const L=t(),wrap=document.getElementById('timerPresets');if(!wrap)return;
+  wrap.innerHTML='';
+  PRESETS_SEC.forEach((s,i)=>{
+    const btn=document.createElement('button');
+    btn.className='tpreset'+(timerPreset===s?' tp-active':'');
+    btn.textContent=L.timerPresets[i];
+    btn.addEventListener('click',(e)=>{
+      addRipple(btn,e);resetTimer();timerPreset=s;timerElapsed=0;renderTimerPresets();renderTimerDisp();
+    });
+    wrap.appendChild(btn);
+  });
+}
+function updateTimerBtn(){
+  const btn=document.getElementById('timerStartBtn');if(!btn)return;
+  const L=t(),span=btn.querySelector('span');
+  if(span) span.textContent=timerRunning?L.timerPause:L.timerStart;
+}
+function renderTimerDisp(){
+  const secs=timerPreset>0?Math.max(0,timerPreset-timerElapsed):timerElapsed;
+  const m=Math.floor(secs/60),s=secs%60;
+  $('timerDisp').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function toggleTimer(){
+  if(timerRunning){
+    clearInterval(timerInterval);timerRunning=false;
+    $('timerDisp').classList.remove('running');
+  } else {
+    timerRunning=true;$('timerDisp').classList.add('running');
+    timerInterval=setInterval(()=>{
+      timerElapsed++;
+      if(timerPreset>0&&timerElapsed>=timerPreset){
+        clearInterval(timerInterval);timerRunning=false;
+        $('timerDisp').classList.remove('running');
+      }
+      renderTimerDisp();updateTimerBtn();
+    },1000);
+  }
+  updateTimerBtn();
+}
+function resetTimer(){
+  clearInterval(timerInterval);timerRunning=false;timerElapsed=0;timerPreset=0;
+  $('timerDisp').classList.remove('running');
+  renderTimerDisp();updateTimerBtn();renderTimerPresets();
+}
+$('timerStartBtn').addEventListener('click',(e)=>{ addRipple($('timerStartBtn'),e); toggleTimer(); });
+$('timerResetBtn').addEventListener('click',(e)=>{ addRipple($('timerResetBtn'),e); resetTimer(); });
+
+// ===== AI RECOMMENDATIONS (top, mood-based) =====
+const REC_POOL={
+  ru:[
+    {icon:'🧘',name:'Йога 20 мин',meta:'Лёгкая · восстановление',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🌬️',name:'Дыхательная практика 10 мин',meta:'Очень лёгкая · расслабление',category:'flex',e:[1],m:[0,1]},
+    {icon:'🚶',name:'Прогулка на свежем воздухе 25 мин',meta:'Лёгкая · кардио',category:'cardio',e:[1,2],m:[0,1,2]},
+    {icon:'🦵',name:'Растяжка нижней части тела 15 мин',meta:'Лёгкая · гибкость',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🧎',name:'Мобильность суставов 15 мин',meta:'Лёгкая · восстановление',category:'flex',e:[2],m:[0,1,2]},
+    {icon:'🚴',name:'Велосипед в спокойном темпе 30 мин',meta:'Средняя · кардио',category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'🏊',name:'Плавание 20 мин',meta:'Средняя · кардио',category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'💪',name:'Лёгкая силовая 3×12 (без отказа)',meta:'Средняя · сила',category:'strength',e:[3],m:[1,2,3]},
+    {icon:'🤸',name:'Пилатес 30 мин',meta:'Средняя · кор и гибкость',category:'flex',e:[2,3],m:[2,3]},
+    {icon:'🏃',name:'Бег в среднем темпе 5 км',meta:'Средняя · кардио',category:'cardio',e:[3,4],m:[2,3]},
+    {icon:'🏋️',name:'Силовая тренировка 4×10',meta:'Высокая · сила',category:'strength',e:[4,5],m:[2,3]},
+    {icon:'🔥',name:'HIIT 20 мин',meta:'Высокая · интервалы',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'⚡',name:'Табата 16 мин',meta:'Высокая · интервалы',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🏃‍♂️',name:'Спринты 8×50 м',meta:'Высокая · взрывная',category:'hiit',e:[5],m:[2,3]},
+    {icon:'🥊',name:'Бокс в зале 1 час',meta:'Высокая · кардио+сила',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🪢',name:'Прыжки на скакалке 15 мин',meta:'Средняя · кардио',category:'cardio',e:[3,4],m:[1,2,3]},
+    {icon:'🛌',name:'Восстановительная растяжка 15 мин',meta:'Очень лёгкая · восстановление',category:'flex',e:[1],m:[0,1,2,3]},
+  ],
+  en:[
+    {icon:'🧘',name:'Yoga 20 min',meta:'Light · recovery',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🌬️',name:'Breathing practice 10 min',meta:'Very light · relaxation',category:'flex',e:[1],m:[0,1]},
+    {icon:'🚶',name:'Outdoor walk 25 min',meta:'Light · cardio',category:'cardio',e:[1,2],m:[0,1,2]},
+    {icon:'🦵',name:'Lower body stretch 15 min',meta:'Light · flexibility',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🧎',name:'Joint mobility 15 min',meta:'Light · recovery',category:'flex',e:[2],m:[0,1,2]},
+    {icon:'🚴',name:'Easy-pace cycling 30 min',meta:'Moderate · cardio',category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'🏊',name:'Swimming 20 min',meta:'Moderate · cardio',category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'💪',name:'Light strength 3×12',meta:'Moderate · strength',category:'strength',e:[3],m:[1,2,3]},
+    {icon:'🤸',name:'Pilates 30 min',meta:'Moderate · core & flexibility',category:'flex',e:[2,3],m:[2,3]},
+    {icon:'🏃',name:'Moderate-pace run 5K',meta:'Moderate · cardio',category:'cardio',e:[3,4],m:[2,3]},
+    {icon:'🏋️',name:'Strength training 4×10',meta:'High · strength',category:'strength',e:[4,5],m:[2,3]},
+    {icon:'🔥',name:'HIIT 20 min',meta:'High · intervals',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'⚡',name:'Tabata 16 min',meta:'High · intervals',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🏃‍♂️',name:'Sprints 8×50m',meta:'High · explosive',category:'hiit',e:[5],m:[2,3]},
+    {icon:'🥊',name:'Boxing session 1 hr',meta:'High · cardio+strength',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🪢',name:'Jump rope 15 min',meta:'Moderate · cardio',category:'cardio',e:[3,4],m:[1,2,3]},
+    {icon:'🛌',name:'Recovery stretch 15 min',meta:'Very light · recovery',category:'flex',e:[1],m:[0,1,2,3]},
+  ],
+  uz:[
+    {icon:'🧘',name:'Yoga 20 daqiqa',meta:'Yengil · tiklanish',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🌬️',name:'Nafas mashqi 10 daqiqa',meta:'Juda yengil · dam olish',category:'flex',e:[1],m:[0,1]},
+    {icon:'🚶',name:'Ochiq havoda sayr 25 daqiqa',meta:'Yengil · kardio',category:'cardio',e:[1,2],m:[0,1,2]},
+    {icon:'🦵',name:"Pastki tana cho'zilishi 15 daqiqa",meta:'Yengil · egiluvchanlik',category:'flex',e:[1,2],m:[0,1,2,3]},
+    {icon:'🧎',name:"Bo'g'im harakatchanligi 15 daqiqa",meta:'Yengil · tiklanish',category:'flex',e:[2],m:[0,1,2]},
+    {icon:'🚴',name:'Sokin tezlikda velosiped 30 daqiqa',meta:"O'rtacha · kardio",category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'🏊',name:'Suzish 20 daqiqa',meta:"O'rtacha · kardio",category:'cardio',e:[2,3],m:[1,2,3]},
+    {icon:'💪',name:'Yengil kuch mashqi 3×12',meta:"O'rtacha · kuch",category:'strength',e:[3],m:[1,2,3]},
+    {icon:'🤸',name:'Pilates 30 daqiqa',meta:"O'rtacha · kor va egiluvchanlik",category:'flex',e:[2,3],m:[2,3]},
+    {icon:'🏃',name:"O'rtacha tezlikda yugurish 5 km",meta:"O'rtacha · kardio",category:'cardio',e:[3,4],m:[2,3]},
+    {icon:'🏋️',name:'Kuch mashqi 4×10',meta:'Yuqori · kuch',category:'strength',e:[4,5],m:[2,3]},
+    {icon:'🔥',name:'HIIT 20 daqiqa',meta:'Yuqori · intervallar',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'⚡',name:'Tabata 16 daqiqa',meta:'Yuqori · intervallar',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🏃‍♂️',name:'Sprintlar 8×50 m',meta:"Yuqori · portlovchi",category:'hiit',e:[5],m:[2,3]},
+    {icon:'🥊',name:"Boks mashg'uloti 1 soat",meta:'Yuqori · kardio+kuch',category:'hiit',e:[4,5],m:[2,3]},
+    {icon:'🪢',name:'Arqon sakrash 15 daqiqa',meta:"O'rtacha · kardio",category:'cardio',e:[3,4],m:[1,2,3]},
+    {icon:'🛌',name:"Tiklanish cho'zilishi 15 daqiqa",meta:'Juda yengil · tiklanish',category:'flex',e:[1],m:[0,1,2,3]},
+  ]
+};
+
+function getRecentHistory(){
+  const recent=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(today);d.setDate(d.getDate()-i);
+    (S.workouts[dk(d)]||[]).filter(w=>w.done).forEach(w=>recent.push(w.name));
+  }
+  return recent.slice(0,8);
+}
+
+function pickRecommendations(mood,energy,lang,count=3){
+  const pool=REC_POOL[lang]||REC_POOL.ru;
+  const recentNames=new Set(getRecentHistory());
+  const scored=pool.map(w=>{
+    const energyDist=Math.min(...w.e.map(e=>Math.abs(e-energy)));
+    const moodFit=w.m.includes(mood)?0:1;
+    const repeatPenalty=recentNames.has(w.name)?1.5:0;
+    const score=energyDist*2+moodFit*1.5+repeatPenalty+Math.random()*0.6;
+    return{w,score};
+  });
+  scored.sort((a,b)=>a.score-b.score);
+  const picked=[],usedCats=new Set();
+  for(const item of scored){
+    if(picked.length>=count) break;
+    if(usedCats.has(item.w.category)&&picked.length<count-1&&scored.length>5) continue;
+    picked.push(item.w);usedCats.add(item.w.category);
+  }
+  while(picked.length<count&&scored.length>picked.length){
+    const next=scored.find(s=>!picked.includes(s.w));if(next)picked.push(next.w);else break;
+  }
+  return picked.slice(0,count);
+}
+
+$('aiAskBtn').addEventListener('click',(e)=>{
+  const L=t();addRipple($('aiAskBtn'),e);
+  if(selectedMood<0||selectedEnergy<0){
+    $('aiBody').innerHTML=`<div class="ai-hint" style="color:var(--c3)">⚠ ${currentLang==='uz'?"Avval kayfiyat va energiyani belgilang":currentLang==='en'?"Please set your mood and energy first":"Сначала выбери настроение и энергию"}</div>`;
+    return;
+  }
+  $('aiAskBtn').disabled=true;
+  $('aiBody').innerHTML=`<div class="ai-loading"><div class="ai-dots"><span></span><span></span><span></span></div>${L.aiLoading}</div>`;
+  setTimeout(()=>{
+    const recs=pickRecommendations(selectedMood,selectedEnergy,currentLang);
+    $('aiBody').innerHTML='<div class="ai-recs" id="aiRecs"></div>';
+    const list=$('aiRecs');
+    recs.forEach((r,i)=>{
+      const div=document.createElement('div');div.className='ai-rec';div.style.animationDelay=(i*0.09)+'s';
+      div.innerHTML=`<div class="ai-rec-icon">${r.icon||'⚡'}</div>
+        <div class="ai-rec-info"><div class="ai-rec-name">${r.name}</div>
+        <div class="ai-rec-meta"><span class="wtag ${catClass[r.category]||'t-other'}" style="margin-right:6px">${L.catLabel[r.category]||L.catLabel.other}</span>${r.meta}</div></div>
+        <button class="ai-rec-add">${L.aiAddBtn}</button>`;
+      div.querySelector('.ai-rec-add').addEventListener('click',(e)=>{
+        addRipple(div,e);
+        ensure(todayKey);S.workouts[todayKey].push({name:r.name,category:r.category||'other',done:false});
+        save();renderDaily();updateGlobalStats();
+        div.querySelector('.ai-rec-add').textContent='✓';
+        div.querySelector('.ai-rec-add').style.background='rgba(0,255,231,0.15)';
+        div.querySelector('.ai-rec-add').disabled=true;
+      });
+      list.appendChild(div);
+    });
+    $('aiAskBtn').disabled=false;
+  },560);
+});
+
+// ===== AUTO-WORKOUTS (replaces quote — diverse picks, auto-rendered) =====
+let autoWorkoutSeed=Math.floor(Math.random()*1000);
+
+const AUTO_POOL={
+  ru:[
+    {icon:'🔥',name:'HIIT 20 мин',meta:'Интенсивная · всё тело',category:'hiit'},
+    {icon:'🏃',name:'Бег 5 км',meta:'Кардио · умеренный темп',category:'cardio'},
+    {icon:'💪',name:'Жим лёжа 4×10',meta:'Грудь и трицепс',category:'strength'},
+    {icon:'🧘',name:'Йога и растяжка 30 мин',meta:'Восстановление и гибкость',category:'flex'},
+    {icon:'⚡',name:'Табата 16 мин',meta:'Взрывная интенсивность',category:'hiit'},
+    {icon:'🚴',name:'Велосипед 45 мин',meta:'Кардио · сжигание жира',category:'cardio'},
+    {icon:'🏋️',name:'Становая тяга 3×8',meta:'Спина и ноги · сила',category:'strength'},
+    {icon:'🤸',name:'Пилатес 40 мин',meta:'Кор и осанка',category:'flex'},
+    {icon:'🥊',name:'Кардио-бокс 30 мин',meta:'Кардио + координация',category:'hiit'},
+    {icon:'🦵',name:'Приседания 5×12',meta:'Квадрицепс и ягодицы',category:'strength'},
+    {icon:'🪢',name:'Скакалка 15 мин',meta:'Кардио · взрывная',category:'cardio'},
+    {icon:'🧱',name:'Планка + кор 20 мин',meta:'Стабилизация корпуса',category:'strength'},
+    {icon:'🏊',name:'Плавание 1 км',meta:'Кардио · всё тело',category:'cardio'},
+    {icon:'🌅',name:'Утренняя зарядка 15 мин',meta:'Активация и пробуждение',category:'flex'},
+    {icon:'🏔️',name:'Кроссфит WOD',meta:'Функциональная сила',category:'hiit'},
+    {icon:'🎯',name:'Круговая тренировка 3 раунда',meta:'Сила + кардио',category:'hiit'},
+    {icon:'🏃‍♂️',name:'Интервальный бег 30 мин',meta:'Ускорения и восстановление',category:'cardio'},
+    {icon:'🤾',name:'Функциональные движения 25 мин',meta:'Подвижность и сила',category:'strength'},
+  ],
+  en:[
+    {icon:'🔥',name:'HIIT 20 min',meta:'Intense · full body',category:'hiit'},
+    {icon:'🏃',name:'Run 5K',meta:'Cardio · moderate pace',category:'cardio'},
+    {icon:'💪',name:'Bench press 4×10',meta:'Chest & triceps',category:'strength'},
+    {icon:'🧘',name:'Yoga & stretch 30 min',meta:'Recovery & flexibility',category:'flex'},
+    {icon:'⚡',name:'Tabata 16 min',meta:'Explosive intensity',category:'hiit'},
+    {icon:'🚴',name:'Cycling 45 min',meta:'Cardio · fat burn',category:'cardio'},
+    {icon:'🏋️',name:'Deadlift 3×8',meta:'Back & legs · strength',category:'strength'},
+    {icon:'🤸',name:'Pilates 40 min',meta:'Core & posture',category:'flex'},
+    {icon:'🥊',name:'Cardio boxing 30 min',meta:'Cardio + coordination',category:'hiit'},
+    {icon:'🦵',name:'Squats 5×12',meta:'Quads & glutes',category:'strength'},
+    {icon:'🪢',name:'Jump rope 15 min',meta:'Cardio · explosive',category:'cardio'},
+    {icon:'🧱',name:'Plank & core 20 min',meta:'Core stabilisation',category:'strength'},
+    {icon:'🏊',name:'Swimming 1 km',meta:'Cardio · full body',category:'cardio'},
+    {icon:'🌅',name:'Morning warm-up 15 min',meta:'Activation & awakening',category:'flex'},
+    {icon:'🏔️',name:'CrossFit WOD',meta:'Functional strength',category:'hiit'},
+    {icon:'🎯',name:'Circuit training 3 rounds',meta:'Strength + cardio',category:'hiit'},
+    {icon:'🏃‍♂️',name:'Interval run 30 min',meta:'Sprints & recovery',category:'cardio'},
+    {icon:'🤾',name:'Functional movements 25 min',meta:'Mobility & strength',category:'strength'},
+  ],
+  uz:[
+    {icon:'🔥',name:'HIIT 20 daqiqa',meta:"Intensiv · butun tana",category:'hiit'},
+    {icon:'🏃',name:'Yugurish 5 km',meta:"Kardio · o'rtacha sur'at",category:'cardio'},
+    {icon:'💪',name:'Jim bilan press 4×10',meta:'Ko\'krak va triseps',category:'strength'},
+    {icon:'🧘',name:"Yoga va cho'zilish 30 daqiqa",meta:'Tiklanish va egiluvchanlik',category:'flex'},
+    {icon:'⚡',name:'Tabata 16 daqiqa',meta:'Portlovchi intensivlik',category:'hiit'},
+    {icon:'🚴',name:'Velosiped 45 daqiqa',meta:"Kardio · yog' yoqish",category:'cardio'},
+    {icon:'🏋️',name:"Deadlift 3×8",meta:'Orqa va oyoqlar · kuch',category:'strength'},
+    {icon:'🤸',name:'Pilates 40 daqiqa',meta:'Kor va holat',category:'flex'},
+    {icon:'🥊',name:'Kardio-boks 30 daqiqa',meta:'Kardio + koordinatsiya',category:'hiit'},
+    {icon:'🦵',name:'Squat 5×12',meta:'Quadriseps va dumba',category:'strength'},
+    {icon:'🪢',name:'Arqon sakrash 15 daqiqa',meta:"Kardio · portlovchi",category:'cardio'},
+    {icon:'🧱',name:'Plank + kor 20 daqiqa',meta:'Tana barqarorlashtirish',category:'strength'},
+    {icon:'🏊',name:'Suzish 1 km',meta:"Kardio · butun tana",category:'cardio'},
+    {icon:'🌅',name:'Ertalabki mashq 15 daqiqa',meta:"Faollashtirish va uyg'onish",category:'flex'},
+    {icon:'🏔️',name:'CrossFit WOD',meta:'Funktsional kuch',category:'hiit'},
+    {icon:'🎯',name:'Aylanma mashg\'ulot 3 raund',meta:'Kuch + kardio',category:'hiit'},
+    {icon:'🏃‍♂️',name:'Interval yugurish 30 daqiqa',meta:'Sprintlar va tiklanish',category:'cardio'},
+    {icon:'🤾',name:'Funktsional harakatlar 25 daqiqa',meta:'Harakatchanlik va kuch',category:'strength'},
+  ]
+};
+
+function renderAutoWorkouts(){
+  const L=t();
+  const pool=AUTO_POOL[currentLang]||AUTO_POOL.ru;
+  const body=$('ai2Body');
+  if(!body) return;
+  // Pick 3 distinct, varied workouts (seeded random, changes on refresh)
+  const rand=(s)=>{ let x=s; return ()=>{ x=((x*1664525+1013904223)&0xffffffff)>>>0; return x/0xffffffff; }; };
+  const r=rand(autoWorkoutSeed+today.getDate()*31+today.getMonth()*7);
+  const shuffled=pool.slice().sort(()=>r()-0.5);
+  // ensure category variety
+  const picked=[],usedCats=new Set();
+  for(const w of shuffled){
+    if(picked.length>=3) break;
+    if(!usedCats.has(w.category)||picked.length===2){ picked.push(w); usedCats.add(w.category); }
+  }
+  while(picked.length<3&&shuffled.length>picked.length){
+    const n=shuffled.find(w=>!picked.includes(w)); if(n) picked.push(n); else break;
+  }
+
+  body.innerHTML='<div class="ai2-recs" id="ai2Recs"></div>';
+  const list=$('ai2Recs');
+  picked.forEach((r,i)=>{
+    const div=document.createElement('div');div.className='ai2-rec';div.style.animationDelay=(i*0.1)+'s';
+    div.innerHTML=`<div class="ai2-rec-icon">${r.icon}</div>
+      <div class="ai2-rec-info">
+        <div class="ai2-rec-name">${r.name}</div>
+        <div class="ai2-rec-meta"><span class="wtag ${catClass[r.category]||'t-other'}" style="margin-right:6px">${L.catLabel[r.category]||L.catLabel.other}</span>${r.meta}</div>
+      </div>
+      <button class="ai2-rec-add">${L.aiAddBtn}</button>`;
+    div.querySelector('.ai2-rec-add').addEventListener('click',(e)=>{
+      addRipple(div,e);
+      ensure(todayKey);
+      S.workouts[todayKey].push({name:r.name,category:r.category||'other',done:false});
+      save();renderDaily();updateGlobalStats();
+      const addBtn=div.querySelector('.ai2-rec-add');
+      addBtn.textContent='✓';addBtn.style.background='rgba(0,255,231,0.15)';addBtn.disabled=true;
+    });
+    list.appendChild(div);
+  });
+}
+
+$('ai2RefreshBtn').addEventListener('click',(e)=>{
+  addRipple($('ai2RefreshBtn'),e);
+  autoWorkoutSeed=Math.floor(Math.random()*9999);
+  const body=$('ai2Body');
+  body.style.animation='panelLeave 0.2s ease forwards';
+  setTimeout(()=>{ body.style.animation=''; renderAutoWorkouts(); },200);
+});
+
+// ===== DAILY CHALLENGE =====
+function mulberry32(seed){ return function(){ seed|=0;seed=(seed+0x6D2B79F5)|0;let z=Math.imul(seed^(seed>>>15),1|seed);z=(z+Math.imul(z^(z>>>7),61|z))^z;return((z^(z>>>14))>>>0)/4294967296; }; }
+function seedFromString(str){ let h=0;for(let i=0;i<str.length;i++){h=(h*31+str.charCodeAt(i))|0;}return h; }
+function shuffleSeeded(arr,seed){ const rand=mulberry32(seed),a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; }
+
+const DC_POOL={
+  ru:[
+    {icon:'🔥',name:'100 приседаний за день',category:'hiit'},
+    {icon:'💪',name:'50 отжиманий за день (в подходах)',category:'strength'},
+    {icon:'🧱',name:'Планка 3 минуты суммарно',category:'flex'},
+    {icon:'🏃',name:'Пробежать или пройти 5 км',category:'cardio'},
+    {icon:'🪢',name:'300 прыжков на скакалке',category:'cardio'},
+    {icon:'🧘',name:'15 минут растяжки всего тела',category:'flex'},
+    {icon:'🦵',name:'40 выпадов на каждую ногу',category:'strength'},
+    {icon:'⏱️',name:'Табата-раунд: 4 минуты максимум усилий',category:'hiit'},
+    {icon:'🚶',name:'10 000 шагов за день',category:'cardio'},
+    {icon:'🔄',name:'100 скручиваний на пресс за день',category:'strength'},
+    {icon:'🪑',name:'Стульчик у стены — держать 2 минуты суммарно',category:'strength'},
+    {icon:'🌅',name:'Утренняя зарядка 10 минут сразу после пробуждения',category:'flex'},
+  ],
+  en:[
+    {icon:'🔥',name:'100 squats throughout the day',category:'hiit'},
+    {icon:'💪',name:'50 push-ups (split into sets)',category:'strength'},
+    {icon:'🧱',name:'3 minutes of plank, total',category:'flex'},
+    {icon:'🏃',name:'Run or walk 5K',category:'cardio'},
+    {icon:'🪢',name:'300 jump rope skips',category:'cardio'},
+    {icon:'🧘',name:'15 minutes of full-body stretching',category:'flex'},
+    {icon:'🦵',name:'40 lunges per leg',category:'strength'},
+    {icon:'⏱️',name:'Tabata round: 4 minutes max effort',category:'hiit'},
+    {icon:'🚶',name:'10,000 steps today',category:'cardio'},
+    {icon:'🔄',name:'100 sit-ups throughout the day',category:'strength'},
+    {icon:'🪑',name:'Wall sit — 2 minutes total',category:'strength'},
+    {icon:'🌅',name:'10-minute morning stretch right after waking up',category:'flex'},
+  ],
+  uz:[
+    {icon:'🔥',name:'Kun davomida 100 ta squat',category:'hiit'},
+    {icon:'💪',name:"50 ta push-up (qismlarga bo'lib)",category:'strength'},
+    {icon:'🧱',name:'Jami 3 daqiqa plank',category:'flex'},
+    {icon:'🏃',name:'5 km yugurish yoki yurish',category:'cardio'},
+    {icon:'🪢',name:'300 marta arqon sakrash',category:'cardio'},
+    {icon:'🧘',name:"15 daqiqa butun tana cho'zilishi",category:'flex'},
+    {icon:'🦵',name:'Har bir oyoqqa 40 ta lunge',category:'strength'},
+    {icon:'⏱️',name:'Tabata raundi: 4 daqiqa maksimal kuch',category:'hiit'},
+    {icon:'🚶',name:'Bugun 10 000 qadam',category:'cardio'},
+    {icon:'🔄',name:'Kun davomida 100 ta qorin mashqi',category:'strength'},
+    {icon:'🪑',name:"Devorga suyanib o'tirish — jami 2 daqiqa",category:'strength'},
+    {icon:'🌅',name:"Uyqudan turgandan keyin 10 daqiqalik tonggi mashq",category:'flex'},
+  ]
+};
+
+function getTodaysChallengeIdx(lang,dateKey){
+  const pool=DC_POOL[lang]||DC_POOL.ru,poolLen=pool.length;
+  const epoch=new Date(2024,0,1),d=new Date(dateKey);
+  const dayNum=Math.floor((d-epoch)/86400000);
+  const cycleIdx=Math.floor(dayNum/poolLen),posInCycle=((dayNum%poolLen)+poolLen)%poolLen;
+  const order=shuffleSeeded([...Array(poolLen).keys()],seedFromString(lang+'-cycle-'+cycleIdx));
+  return order[posInCycle];
+}
+
+function ensureDailyChallenge(){
+  ensure(todayKey);
+  const ws=S.workouts[todayKey];
+  if(ws.some(w=>w.isDaily&&w.dailyDate===todayKey)) return;
+  const idx=getTodaysChallengeIdx(currentLang,todayKey);
+  const pool=DC_POOL[currentLang]||DC_POOL.ru;
+  const ch=pool[idx];if(!ch)return;
+  ws.unshift({name:(ch.icon?ch.icon+' ':'')+ch.name,category:'daily',done:false,isDaily:true,dailyDate:todayKey});
+  save();
+}
+
+// ===== INIT =====
+function init(){
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active',b.dataset.lang===currentLang));
+  ensureDailyChallenge();
+  applyI18n();
+  initHeader();
+  renderTimerPresets();
+  renderTimerDisp();
+  renderAutoWorkouts();
+  renderDaily();
+  // Set initial tab indicator position
+  requestAnimationFrame(()=>{
+    const ab=document.querySelector('.tab-btn.active');
+    if(ab){
+      const nav=document.querySelector('.tabs');
+      const nr=nav.getBoundingClientRect(),br=ab.getBoundingClientRect();
+      ind.style.width=br.width+'px';
+      ind.style.transform=`translateX(${br.left-nr.left-5}px)`;
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
